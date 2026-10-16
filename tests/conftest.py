@@ -1,0 +1,56 @@
+"""Gedeelde test-fixtures, rechtstreeks gebouwd met dataclasses."""
+
+import pytest
+
+from src.models import Les, Lesuur, Leraar, Lokaal, ProbleemData, Tijdslot
+
+
+def maak_lesuren(lessen: tuple[Les, ...]) -> tuple[Lesuur, ...]:
+    """Zet elke les om in aantal_per_week lesuren met volgnummer 1, 2, ..."""
+    return tuple(
+        Lesuur(les.id, nr, les.vak, les.klas, les.leraar_id, les.lokaaltype)
+        for les in lessen
+        for nr in range(1, les.aantal_per_week + 1)
+    )
+
+
+def maak_tijdslots(dagen: tuple[str, ...], uren: int) -> tuple[Tijdslot, ...]:
+    """Maak tijdslots met oplopend id voor elke dag en elk uur."""
+    return tuple(
+        Tijdslot(i * uren + u, dag, u)
+        for i, dag in enumerate(dagen)
+        for u in range(1, uren + 1)
+    )
+
+
+def _basis() -> tuple[tuple[Tijdslot, ...], tuple[Lokaal, ...], tuple[Leraar, ...]]:
+    """Tijdslots, lokalen en leraren die beide fixtures delen."""
+    tijdslots = maak_tijdslots(("maandag", "dinsdag"), 3)
+    lokalen = (Lokaal("R1", "Lokaal 1", "regulier"), Lokaal("L1", "Lab", "lab"))
+    leraren = (Leraar("JAN", "Jan", 3), Leraar("AN", "An", 3))
+    return tijdslots, lokalen, leraren
+
+
+@pytest.fixture
+def klein_probleem() -> ProbleemData:
+    """Voorbeeld: 2 klassen, 2 leraren, 2 lokalen, 2 dagen x 3 uur, 8 lesuren."""
+    tijdslots, lokalen, leraren = _basis()
+    lessen = (
+        Les("1A-WIS", "wiskunde", "1A", "JAN", 2, "regulier"),
+        Les("1A-NED", "nederlands", "1A", "AN", 1, "regulier"),
+        Les("1A-BIO", "biologie", "1A", "AN", 1, "lab"),
+        Les("1B-WIS", "wiskunde", "1B", "JAN", 2, "regulier"),
+        Les("1B-BIO", "biologie", "1B", "AN", 2, "lab"),
+    )
+    return ProbleemData(tijdslots, lokalen, leraren, lessen, maak_lesuren(lessen))
+
+
+@pytest.fixture
+def onmogelijk_probleem() -> ProbleemData:
+    """Voorbeeld: klas 1A heeft 7 lesuren, maar er zijn maar 6 tijdslots."""
+    tijdslots, lokalen, leraren = _basis()
+    lessen = (
+        Les("1A-WIS", "wiskunde", "1A", "JAN", 4, "regulier"),
+        Les("1A-BIO", "biologie", "1A", "AN", 3, "lab"),
+    )
+    return ProbleemData(tijdslots, lokalen, leraren, lessen, maak_lesuren(lessen))
