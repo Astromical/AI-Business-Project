@@ -1,0 +1,13 @@
+# Virtuele omgeving
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+
+# Tests
+.pytest_cache/
+
+# Database (wordt lokaal aangemaakt)
+data/rooster.db

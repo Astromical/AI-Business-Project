@@ -1,0 +1,5 @@
+ortools>=9.10
+pandas
+jinja2
+streamlit
+pytest
