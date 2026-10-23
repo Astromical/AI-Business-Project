@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.models import Les, Lesuur, Leraar, Lokaal, ProbleemData, Tijdslot
+from src.models import Les, Lesuur, Leraar, Lokaal, ProbleemData, Tijdslot, Toewijzing
 
 
 def maak_lesuren(lessen: tuple[Les, ...]) -> tuple[Lesuur, ...]:
@@ -43,6 +43,24 @@ def klein_probleem() -> ProbleemData:
         Les("1B-BIO", "biologie", "1B", "AN", 2, "lab"),
     )
     return ProbleemData(tijdslots, lokalen, leraren, lessen, maak_lesuren(lessen))
+
+
+@pytest.fixture
+def klein_rooster(klein_probleem: ProbleemData) -> tuple[Toewijzing, ...]:
+    """Een met de hand gemaakt, geldig rooster voor klein_probleem."""
+    plaatsing = {
+        ("1A-WIS", 1): (1, "R1"),
+        ("1A-WIS", 2): (2, "R1"),
+        ("1A-NED", 1): (3, "R1"),
+        ("1A-BIO", 1): (6, "L1"),
+        ("1B-WIS", 1): (4, "R1"),
+        ("1B-WIS", 2): (5, "R1"),
+        ("1B-BIO", 1): (1, "L1"),
+        ("1B-BIO", 2): (2, "L1"),
+    }
+    return tuple(
+        Toewijzing(u, *plaatsing[u.les_id, u.volgnummer]) for u in klein_probleem.lesuren
+    )
 
 
 @pytest.fixture

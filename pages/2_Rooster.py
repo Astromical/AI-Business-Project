@@ -6,6 +6,7 @@ import streamlit as st
 
 from src import service
 from src.ui import zijbalk
+from src.views import SOORTEN, keuzes, rooster_stijl
 
 st.set_page_config(page_title="Rooster", layout="wide")
 pad = zijbalk()
@@ -45,3 +46,15 @@ if berekening is not None:
         st.error("Er bestaat geen rooster dat aan alle harde regels voldoet.")
     elif resultaat.status == "geen_oplossing_binnen_tijd":
         st.warning("Er is binnen de tijdslimiet geen rooster gevonden.")
+    if resultaat.toewijzingen:
+        tabs = st.tabs(["Per klas", "Per leraar", "Per lokaal"])
+        for tab, soort in zip(tabs, SOORTEN):
+            with tab:
+                opties = keuzes(data, soort)
+                id_ = st.selectbox(
+                    f"Kies een {soort}",
+                    [i for i, _ in opties],
+                    format_func=dict(opties).get,
+                    key=f"keuze_{soort}",
+                )
+                st.table(rooster_stijl(data, resultaat.toewijzingen, soort, id_))

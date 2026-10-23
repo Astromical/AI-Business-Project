@@ -218,7 +218,7 @@ Harde regels mogen nooit geschonden worden; zachte regels geven strafpunten die 
 | S2.2 | T8 | Maximum uren per dag (H7) | Should | 2 | Klaar |
 | S2.3 | T9 | Onafhankelijke roostercontrole | Must | 3 | Klaar |
 | S2.4 | T10 | Streamlit: laden en oplossen | Must | 3 | Klaar |
-| S2.5 | T11 | Roosterweergave per klas, leraar, lokaal | Must | 3 | Te doen |
+| S2.5 | T11 | Roosterweergave per klas, leraar, lokaal | Must | 3 | Klaar |
 | S3.1 | T12 | Zachte regel: geen tussenuren klassen | Should | 5 | Te doen |
 | S3.2 | T13 | Instellingen: tijdslimiet en gewichten | Should | 2 | Te doen |
 | S3.3 | T14 | Rooster opslaan en exporteren | Should | 1 | Te doen |

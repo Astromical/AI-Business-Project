@@ -75,6 +75,10 @@ def test_pagina_berekent_rooster(pad):
     waarden = {m.label: m.value for m in at.metric}
     assert waarden["Schendingen"] == "0"
     assert waarden["Status"] in ("optimaal", "geldig")
+    # de drie weergaven staan er, elk met een keuzelijst en een tabel
+    assert len(at.tabs) == 3
+    assert len(at.selectbox) == 3
+    assert len(at.table) == 3
 
 
 def test_startpagina_start():

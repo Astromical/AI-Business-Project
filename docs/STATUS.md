@@ -172,6 +172,26 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 - Het pad van de database staat in de zijbalk (`st.session_state["pad"]`, standaard `data/rooster.db`).
 - "Database leegmaken" vraagt bevestiging met een vinkje; de knop is pas actief als het vinkje aan staat.
 
+### S2.5 · Roosterweergave per klas, leraar, lokaal (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `src/views.py`, `tests/test_views.py`
+- gewijzigd: `pages/2_Rooster.py` (tabs "Per klas", "Per leraar", "Per lokaal" met keuzelijst), `tests/conftest.py` (fixture `klein_rooster`), `tests/test_service.py`
+
+**Testresultaat:**
+
+- `pytest`: 80 geslaagd, 0 overgeslagen
+- `rooster_tabel` is getest met `klein_probleem`: juiste vorm (uren × dagen) en juiste inhoud in een paar cellen voor klas, leraar en lokaal
+- de AppTest van de roosterpagina bevestigt voor de voorbeelddata drie tabs, drie keuzelijsten en drie tabellen
+
+**Open punten:**
+
+- Kleuren per vak zijn afgeleid van een hash van de vaknaam (`vak_kleur`), dus vast per vak maar niet handmatig gekozen.
+- De tabellen worden getoond met `st.table` (nodig voor meerregelige cellen met kleur); de opmaak is niet met het oog in de browser gecontroleerd.
+
+**Sprintreview 2 (team):** nog te doen door het team (demo in de browser, velocity noteren).
+
 ## Sprint 3
 
 ## Geblokkeerd
