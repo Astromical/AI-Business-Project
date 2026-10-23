@@ -304,6 +304,34 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 - In de tabel Onbeschikbaar kiest de gebruiker dag en uur in plaats van een tijdslot-id.
 - Een gevulde `ingepland`-tabel wordt niet automatisch gewist bij het wijzigen van lessen; een bewaard rooster wordt wel bij het openen opnieuw gecontroleerd.
 
+### S3.6 · Documentatie en demo (23 oktober 2026)
+
+**Bestanden:**
+
+- gewijzigd: `README.md` (installatie, opstarten, de twee pagina's, regels H1–H7 en Z1, resultaat op de voorbeelddata, beperkingen)
+- nieuw: `docs/DEMO.md` (stappenplan van 5 minuten, met terugvaloptie in de terminal)
+
+**Testresultaat:**
+
+- `pytest`: 119 geslaagd, 0 overgeslagen
+- voorbeelddata: oplostijd ongeveer 4,5 tot 5,3 s, status `optimaal`, strafscore 0, 0 tussenuren, 0 schendingen (drie metingen; staat ook in de README)
+
+**Eindcontrole (Definition of Done):**
+
+- [x] `pytest` slaagt op een schone installatie: nieuwe virtuele omgeving, alleen `pip install -r requirements.txt`, 119 geslaagd in 93 s
+- [x] de voorbeelddata geeft binnen 30 seconden een geldig rooster: ongeveer 5 s
+- [x] de checker vindt 0 schendingen van H1–H7 in dat rooster (`python -m src.cli check`, en getest)
+- [x] een onmogelijke dataset geeft een duidelijke melding in plaats van een crash: de onmogelijke variant geeft "Klas 1A heeft 32 lesuren, maar er zijn maar 30 tijdslots." met uitgeschakelde knop; een dataset die door `valideer` komt maar onoplosbaar is, geeft een uitleg (S3.4, getest met AppTest)
+- [x] vanuit een lege database alles invullen en een rooster maken: getest via dezelfde functies als de pagina Gegevens (S3.5)
+- [x] `streamlit run app.py` start met alleen de README-stappen (health-check 200, de pagina's draaien in AppTest)
+- [~] de demo uit `docs/DEMO.md`: de stappen zijn doorlopen via de CLI (seed, check, onmogelijke variant) en via AppTest (berekenen, weergaven, gewicht 0, opslaan, onmogelijk voorbeeld). **Niet met de hand in de browser doorlopen.**
+
+**Open punten:**
+
+- Het team moet de demo één keer met de hand in de browser doorlopen, vooral de pagina Gegevens (de tabeleditor is niet geautomatiseerd getest) en het uiterlijk van de roostertabellen.
+- Sprintreview 3 (eindpresentatie en retrospective) en de "Open keuzes voor het team" onderaan `docs/PLAN.md` zijn nog aan het team.
+- Een teamlid moet elke stap nog reviewen (Definition of Done per sessie).
+
 ## Geblokkeerd
 
 Niets.
