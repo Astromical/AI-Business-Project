@@ -86,3 +86,25 @@ def rooster_stijl(
     return tabel.style.apply(lambda _: kleuren, axis=None).set_properties(
         **{"white-space": "pre-line", "text-align": "left"}
     )
+
+
+def rooster_csv(data: ProbleemData, toewijzingen: tuple[Toewijzing, ...]) -> str:
+    """Het hele rooster als CSV met de kolommen klas, dag, uur, vak, leraar, lokaal."""
+    dag_volgorde = {dag: i for i, dag in enumerate(data.dagen)}
+    rijen = []
+    for t in toewijzingen:
+        slot = data.tijdslot_per_id[t.tijdslot_id]
+        rijen.append(
+            {
+                "klas": t.lesuur.klas,
+                "dag": slot.dag,
+                "uur": slot.uur,
+                "vak": t.lesuur.vak,
+                "leraar": data.leraar_per_id[t.lesuur.leraar_id].naam,
+                "lokaal": data.lokaal_per_id[t.lokaal_id].naam,
+            }
+        )
+    tabel = pd.DataFrame(rijen, columns=["klas", "dag", "uur", "vak", "leraar", "lokaal"])
+    tabel["_dag"] = tabel["dag"].map(dag_volgorde)
+    tabel = tabel.sort_values(["klas", "_dag", "uur"]).drop(columns="_dag")
+    return tabel.to_csv(index=False, lineterminator="\n")

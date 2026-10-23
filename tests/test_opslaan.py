@@ -1,0 +1,83 @@
+"""Tests voor opslaan, laden en exporteren van een rooster."""
+
+import csv
+import io
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from src import service
+from src.db import bewaar_rooster, laad_rooster, maak_schema, verbind
+from src.loader import laad_probleem
+from src.models import Instellingen
+from src.seed import seed
+from src.solver import solve
+from src.views import rooster_csv
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def voorbeeld(tmp_path):
+    """Database met voorbeelddata, het ingelezen probleem en een rooster."""
+    con = verbind(tmp_path / "t.db")
+    maak_schema(con)
+    seed(con)
+    data = laad_probleem(con)
+    resultaat = solve(data, Instellingen(30, {"Z1": 0}))
+    yield con, data, resultaat.toewijzingen
+    con.close()
+
+
+def _sleutels(toewijzingen):
+    return {(t.lesuur, t.tijdslot_id, t.lokaal_id) for t in toewijzingen}
+
+
+def test_opslaan_en_laden_geeft_dezelfde_toewijzingen(voorbeeld):
+    con, _, toewijzingen = voorbeeld
+    bewaar_rooster(con, toewijzingen)
+    teruggelezen = laad_rooster(con)
+    assert len(teruggelezen) == len(toewijzingen) == 144
+    assert _sleutels(teruggelezen) == _sleutels(toewijzingen)
+
+
+def test_opnieuw_opslaan_vervangt_het_oude_rooster(voorbeeld):
+    con, _, toewijzingen = voorbeeld
+    bewaar_rooster(con, toewijzingen)
+    bewaar_rooster(con, toewijzingen[:10])
+    assert len(laad_rooster(con)) == 10
+
+
+def test_leeg_rooster_laden(tmp_path):
+    con = verbind(tmp_path / "leeg.db")
+    maak_schema(con)
+    assert laad_rooster(con) == ()
+    con.close()
+
+
+def test_csv_heeft_juiste_kolommen_en_rijen(voorbeeld):
+    _, data, toewijzingen = voorbeeld
+    rijen = list(csv.reader(io.StringIO(rooster_csv(data, toewijzingen))))
+    assert rijen[0] == ["klas", "dag", "uur", "vak", "leraar", "lokaal"]
+    assert len(rijen) == 1 + 144
+    assert rijen[1][0] == "1A" and rijen[1][1] == "maandag"
+
+
+def test_rooster_overleeft_herstarten_van_de_app(tmp_path):
+    pad = str(tmp_path / "rooster.db")
+    service.vul_voorbeeld(pad, "voorbeeld")
+    pagina = str(ROOT / "pages" / "2_Rooster.py")
+    at = AppTest.from_file(pagina, default_timeout=90)
+    at.session_state["pad"] = pad
+    at.run()
+    at = next(b for b in at.button if b.label == "Rooster berekenen").click().run()
+    at = next(b for b in at.button if b.label == "Opslaan in database").click().run()
+    assert not at.exception
+    # een nieuwe sessie (zoals na herstarten) toont het bewaarde rooster zonder te rekenen
+    nieuw = AppTest.from_file(pagina, default_timeout=90)
+    nieuw.session_state["pad"] = pad
+    nieuw.run()
+    assert not nieuw.exception
+    assert len(nieuw.table) == 3
+    assert {m.label: m.value for m in nieuw.metric}["Schendingen"] == "0"

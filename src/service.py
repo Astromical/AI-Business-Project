@@ -7,9 +7,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.checker import controleer, tel_tussenuren
-from src.db import leeg_database, maak_schema, verbind
+from src.db import bewaar_rooster, laad_rooster, leeg_database, maak_schema, verbind
 from src.loader import laad_probleem, valideer
-from src.models import Instellingen, Melding, ProbleemData, Resultaat, Schending
+from src.models import (
+    Instellingen,
+    Melding,
+    ProbleemData,
+    Resultaat,
+    Schending,
+    Toewijzing,
+)
 from src.seed import seed
 from src.solver import solve
 
@@ -21,6 +28,7 @@ class Berekening:
     resultaat: Resultaat
     schendingen: tuple[Schending, ...]
     tussenuren: int = 0
+    bewaard: bool = False  # True als het rooster uit de database komt
 
 
 def open_database(pad: str | Path) -> sqlite3.Connection:
@@ -81,3 +89,26 @@ def bereken(data: ProbleemData, instellingen: Instellingen | None = None) -> Ber
     schendingen = tuple(controleer(data, resultaat.toewijzingen)) if resultaat.toewijzingen else ()
     tussenuren = sum(tel_tussenuren(data, resultaat.toewijzingen).values())
     return Berekening(resultaat, schendingen, tussenuren)
+
+
+def bewaar(pad: str | Path, toewijzingen: tuple[Toewijzing, ...]) -> None:
+    """Sla het rooster op in de database."""
+    con = open_database(pad)
+    try:
+        bewaar_rooster(con, toewijzingen)
+    finally:
+        con.close()
+
+
+def bewaard_rooster(pad: str | Path, data: ProbleemData) -> Berekening | None:
+    """Het bewaarde rooster met controle, of None als er geen is."""
+    con = open_database(pad)
+    try:
+        toewijzingen = laad_rooster(con)
+    finally:
+        con.close()
+    if not toewijzingen:
+        return None
+    schendingen = tuple(controleer(data, toewijzingen))
+    tussenuren = sum(tel_tussenuren(data, toewijzingen).values())
+    return Berekening(Resultaat("geldig", toewijzingen, 0.0), schendingen, tussenuren, True)

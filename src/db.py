@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from src.models import DAGEN
+from src.models import DAGEN, Lesuur, Toewijzing
 
 SCHEMA_PAD = Path(__file__).resolve().parent.parent / "data" / "schema.sql"
 
@@ -51,3 +51,25 @@ def leeg_database(con: sqlite3.Connection) -> None:
     with con:
         for tabel in TABELLEN_WISVOLGORDE:
             con.execute(f"DELETE FROM {tabel}")  # vaste namen, geen invoer
+
+
+def bewaar_rooster(con: sqlite3.Connection, toewijzingen: tuple[Toewijzing, ...]) -> None:
+    """Vervang het bewaarde rooster (tabel ingepland) door deze toewijzingen."""
+    rijen = [
+        (t.lesuur.les_id, t.lesuur.volgnummer, t.tijdslot_id, t.lokaal_id)
+        for t in toewijzingen
+    ]
+    with con:  # één transactie: bij een fout blijft het oude rooster staan
+        con.execute("DELETE FROM ingepland")
+        con.executemany("INSERT INTO ingepland VALUES (?, ?, ?, ?)", rijen)
+
+
+def laad_rooster(con: sqlite3.Connection) -> tuple[Toewijzing, ...]:
+    """Lees het bewaarde rooster; leeg als er geen is."""
+    rijen = con.execute(
+        """SELECT i.les_id, i.volgnummer, l.vak, l.klas, l.leraar_id, l.lokaaltype,
+                  i.tijdslot_id, i.lokaal_id
+           FROM ingepland i JOIN les l ON l.id = i.les_id
+           ORDER BY i.les_id, i.volgnummer"""
+    )
+    return tuple(Toewijzing(Lesuur(*rij[:6]), rij[6], rij[7]) for rij in rijen)

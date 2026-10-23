@@ -237,6 +237,25 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 - De zijbalk toont alleen schuifregelaars voor tijdslimiet en Z1, omdat Z2 tot en met Z4 niet gebouwd zijn.
 - De instellingen worden niet in de database bewaard (zoals in het plan).
 
+### S3.3 · Rooster opslaan en exporteren (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `tests/test_opslaan.py`
+- gewijzigd: `src/db.py` (`bewaar_rooster`, `laad_rooster`), `src/views.py` (`rooster_csv`), `src/service.py` (`bewaar`, `bewaard_rooster`), `pages/2_Rooster.py` (knoppen "Opslaan in database" en "Download CSV", bewaard rooster tonen bij het openen)
+
+**Testresultaat:**
+
+- `pytest`: 98 geslaagd, 0 overgeslagen (ongeveer 78 s)
+- opslaan en weer laden geeft exact dezelfde 144 toewijzingen; opnieuw opslaan vervangt het oude rooster
+- de CSV heeft de kolommen `klas, dag, uur, vak, leraar, lokaal` en 144 rijen
+- AppTest: na "Rooster berekenen" en "Opslaan in database" toont een nieuwe sessie (zoals na herstarten van de app) het bewaarde rooster zonder te rekenen, met 3 tabellen en 0 schendingen
+
+**Open punten:**
+
+- Een bewaard rooster wordt bij het openen met de checker gecontroleerd; als de gegevens daarna zijn aangepast, verschijnen de schendingen dus in de app.
+- Het rooster wordt gewist als de database opnieuw gevuld of leeggemaakt wordt (`leeg_database` wist ook `ingepland`).
+
 ## Geblokkeerd
 
 Niets.
