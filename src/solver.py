@@ -59,35 +59,86 @@ def bouw_model(
     return model, x, straffen
 
 
+GEEN_ZACHTE_REGELS: dict[str, int] = {"Z1": 0}
+MINIMUM_FASE_2_S = 1.0  # fase 2 krijgt altijd minstens zoveel tijd om het startrooster te laden
+Oplossing = dict[tuple[int, int, str], int]
+
+
+def _los_op(model: cp_model.CpModel, tijdslimiet_s: float) -> tuple[cp_model.CpSolver, Status]:
+    """Draai CP-SAT met een tijdslimiet en vertaal de status."""
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = tijdslimiet_s
+    solver.parameters.num_workers = 8
+    code = solver.Solve(model)
+    return solver, STATUS_VERTALING.get(code, "geen_oplossing_binnen_tijd")
+
+
+def _toewijzingen(data: ProbleemData, oplossing: Oplossing) -> tuple[Toewijzing, ...]:
+    """Zet een oplossing (waarde per x-variabele) om in toewijzingen."""
+    return tuple(
+        Toewijzing(data.lesuren[l], s, r) for (l, s, r), waarde in oplossing.items() if waarde
+    )
+
+
 def solve(
     data: ProbleemData,
     instellingen: Instellingen | None = None,
     uitgeschakeld: frozenset[str] = frozenset(),
 ) -> Resultaat:
-    """Los het rooster op en geef status, toewijzingen, oplostijd en strafpunten terug.
+    """Los het rooster op in twee fases en geef status, toewijzingen, oplostijd en strafpunten.
 
-    Zonder 'instellingen' gelden de standaardwaarden (30 s, Z1 = 10).
+    Fase 1 zoekt alleen een rooster dat alle harde regels haalt. Lukt dat, dan
+    verbetert fase 2 dat rooster voor de zachte regels in de resterende tijd, met
+    het rooster uit fase 1 als startpunt. Zo is er altijd een werkbaar rooster
+    zodra er één gevonden is. Zonder 'instellingen' gelden de standaardwaarden.
     """
     instellingen = instellingen or Instellingen()
-    gewichten = instellingen.gewichten
+    model, x, _ = bouw_model(data, uitgeschakeld, GEEN_ZACHTE_REGELS)
+    solver, status = _los_op(model, instellingen.tijdslimiet_s)
+    tijd = solver.WallTime()
+    if status not in ("optimaal", "geldig"):
+        return Resultaat(status, (), tijd)
+    oplossing = {sleutel: solver.Value(var) for sleutel, var in x.items()}
+    if instellingen.gewichten.get("Z1", 0) <= 0:  # geen gebouwde zachte regel actief
+        return Resultaat(status, _toewijzingen(data, oplossing), tijd)
+    rest = max(instellingen.tijdslimiet_s - tijd, MINIMUM_FASE_2_S)
+    return _verbeter(data, uitgeschakeld, instellingen.gewichten, oplossing, rest, tijd)
+
+
+def _verbeter(
+    data: ProbleemData,
+    uitgeschakeld: frozenset[str],
+    gewichten: dict[str, int],
+    start: Oplossing,
+    tijdslimiet_s: float,
+    tijd_fase_1: float,
+) -> Resultaat:
+    """Fase 2: minimaliseer de strafpunten, vertrekkend van het rooster uit fase 1."""
     model, x, straffen = bouw_model(data, uitgeschakeld, gewichten)
-    solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = instellingen.tijdslimiet_s
-    solver.parameters.num_workers = 8
-    code = solver.Solve(model)
-    status = STATUS_VERTALING.get(code, "geen_oplossing_binnen_tijd")
-    toewijzingen: tuple[Toewijzing, ...] = ()
+    for sleutel, var in x.items():
+        model.AddHint(var, start[sleutel])
+    solver, status = _los_op(model, tijdslimiet_s)
+    tijd = tijd_fase_1 + solver.WallTime()
     if status in ("optimaal", "geldig"):
-        toewijzingen = tuple(
-            Toewijzing(data.lesuren[l], s, r)
-            for (l, s, r), var in x.items()
-            if solver.Value(var)
-        )
-    straf_per_regel: dict[str, int] = {}
-    if toewijzingen:
-        straf_per_regel = {
-            regel: gewichten[regel] * solver.Value(som) for regel, som in straffen.items()
-        }
-    return Resultaat(
-        status, toewijzingen, solver.WallTime(), sum(straf_per_regel.values()), straf_per_regel
-    )
+        oplossing = {sleutel: solver.Value(var) for sleutel, var in x.items()}
+        straf = {regel: gewichten[regel] * solver.Value(som) for regel, som in straffen.items()}
+        return Resultaat(status, _toewijzingen(data, oplossing), tijd, sum(straf.values()), straf)
+    # Fase 2 kwam niet tot een rooster: houd het rooster uit fase 1 en reken de straf uit.
+    straf = waardeer(data, uitgeschakeld, gewichten, start)
+    return Resultaat("geldig", _toewijzingen(data, start), tijd, sum(straf.values()), straf)
+
+
+def waardeer(
+    data: ProbleemData,
+    uitgeschakeld: frozenset[str],
+    gewichten: dict[str, int],
+    oplossing: Oplossing,
+) -> dict[str, int]:
+    """De strafpunten per zachte regel van een vast rooster (alle x vastgezet)."""
+    model, x, straffen = bouw_model(data, uitgeschakeld, gewichten)
+    for sleutel, var in x.items():
+        model.Add(var == oplossing[sleutel])
+    solver, status = _los_op(model, 30)
+    if status not in ("optimaal", "geldig"):
+        raise RuntimeError("Het rooster uit fase 1 past niet in het model van fase 2.")
+    return {regel: gewichten[regel] * solver.Value(som) for regel, som in straffen.items()}

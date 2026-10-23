@@ -61,13 +61,20 @@ Gewicht 0 schakelt Z1 uit. Z2 tot en met Z4 uit het plan zijn niet gebouwd.
 
 6 klassen, 10 leraren, 7 lokalen, 30 tijdslots en 144 lesuren, gemeten op een gewone laptop:
 
-- oplostijd: ongeveer 4 tot 5 seconden (limiet 30 seconden), status `optimaal`
+- oplostijd: ongeveer 7,5 seconden voor beide fases samen (limiet 30 seconden), status `optimaal`
 - strafscore: 0 (geen enkel tussenuur voor een klas); zonder Z1 telt een willekeurig geldig rooster ongeveer 20 tussenuren
 - schendingen volgens de checker: 0
 
+## Hoe de solver rekent: twee fases
+
+1. **Fase 1** zoekt alleen een rooster dat alle harde regels H1–H7 haalt, zonder naar tussenuren te kijken. Dat gaat het snelst.
+2. **Fase 2** vertrekt van dat rooster en vermindert de tussenuren (Z1) in de resterende tijd.
+
+Zo is er altijd een werkbaar rooster zodra fase 1 er één vindt; fase 2 kan het alleen beter maken. Krijgt fase 2 in de resterende tijd niets beters, dan blijft het rooster uit fase 1 staan (status `geldig`). Alleen als fase 1 binnen de limiet niets vindt, is er geen rooster. Fase 2 krijgt altijd minstens 1 seconde, dus de totale tijd kan de limiet net iets overschrijden.
+
 ## Grote variant
 
-`--variant groot` (in de app: **Groot voorbeeld laden (traag)**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten: met de standaardlimiet van 30 seconden geeft de solver status `geldig` met 65 tussenuren (strafscore 650), dus nog niet optimaal; met een limiet van 90 seconden vindt hij na ongeveer 56 seconden het optimum (0 tussenuren). Handig om te laten zien wat de tijdslimiet doet.
+`--variant groot` (in de app: **Groot voorbeeld laden (traag)**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten: met de standaardlimiet van 30 seconden geeft de solver een werkbaar rooster met status `geldig` en nog tussenuren (bijvoorbeeld strafscore 880, het verschilt per run); met een limiet van 90 seconden vindt hij na ongeveer 54 seconden het optimum (0 tussenuren). Handig om te laten zien wat de tijdslimiet doet.
 
 ## Tests
 

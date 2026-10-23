@@ -362,6 +362,31 @@ Gevonden bij het doorklikken door het team: `KeyError` in `rooster_csv` op de pa
 
 **Testresultaat:** `pytest`: 123 geslaagd, 0 overgeslagen.
 
+### Solver in twee fases (23 oktober 2026)
+
+Op verzoek van het team: eerst een werkbaar rooster, dan verbeteren. Aanleiding: op de grote variant gaf de solver soms na 30 s "geen oplossing binnen tijd", omdat hij met Z1 erbij het eerste geldige rooster niet op tijd vond.
+
+**Wat veranderd is:**
+
+- `solve` zoekt in fase 1 alleen een rooster dat H1–H7 haalt. Fase 2 minimaliseert Z1 in de resterende tijd, met het rooster uit fase 1 als startpunt (`AddHint`). Vindt fase 2 niets, dan blijft het rooster uit fase 1 staan met status `geldig`, en `waardeer` rekent de strafpunten ervan uit.
+- Fase 2 krijgt minstens 1 s, dus de totale oplostijd kan de limiet iets overschrijden.
+- De pagina Rooster toont "-" in plaats van 0 bij schendingen, strafscore en tussenuren als er geen rooster is.
+
+**Bestanden:** `src/solver.py`, `pages/2_Rooster.py`, `tests/test_twee_fases.py` (nieuw), `tests/test_service.py`, `README.md`.
+
+**Testresultaat:** `pytest`: 128 geslaagd, 0 overgeslagen (ongeveer 2 min 45 s, door de nieuwe test op de grote variant).
+
+**Gemeten:**
+
+- voorbeelddata: `optimaal` in ongeveer 7,5 s (was ongeveer 5 s in één fase)
+- grote variant, limiet 30 s: `geldig` na 30,1 s, strafscore 880, 0 schendingen (vroeger soms geen rooster)
+- grote variant, limiet 90 s: `optimaal` na 53,6 s, strafscore 0
+
+**Open punten:**
+
+- De terugvaloptie (fase 2 vindt niets) is getest door de tweede solveraanroep in de test bewust te laten mislukken (monkeypatch); de rest gebruikt de echte solver.
+- Vindt fase 1 binnen de limiet niets, dan is er nog steeds geen rooster. De versnelling uit het plan (lokalen achteraf toewijzen) zou fase 1 sneller maken, maar is niet gebouwd.
+
 ## Geblokkeerd
 
 Niets.

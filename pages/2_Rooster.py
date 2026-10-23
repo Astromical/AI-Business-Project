@@ -48,9 +48,10 @@ if berekening is not None:
     kolommen[1].metric(
         "Oplostijd (s)", "-" if berekening.bewaard else f"{resultaat.oplostijd_s:.1f}"
     )
-    kolommen[2].metric("Schendingen", len(berekening.schendingen))
-    kolommen[3].metric("Strafscore", resultaat.strafscore)
-    kolommen[4].metric("Tussenuren klassen", berekening.tussenuren)
+    heeft_rooster = bool(resultaat.toewijzingen)  # zonder rooster valt er niets te tellen
+    kolommen[2].metric("Schendingen", len(berekening.schendingen) if heeft_rooster else "-")
+    kolommen[3].metric("Strafscore", resultaat.strafscore if heeft_rooster else "-")
+    kolommen[4].metric("Tussenuren klassen", berekening.tussenuren if heeft_rooster else "-")
     for schending in berekening.schendingen:
         st.error(f"{schending.regel}: {schending.tekst}")
     if resultaat.status == "onoplosbaar":

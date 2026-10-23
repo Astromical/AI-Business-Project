@@ -162,3 +162,12 @@ def test_is_actueel(pad, klein_probleem):
     assert service.is_actueel(berekening, service.laad(pad)[0])  # opnieuw ingelezen: gelijk
     assert not service.is_actueel(berekening, replace(data, tijdslots=data.tijdslots[:3]))
     assert not service.is_actueel(berekening, klein_probleem)
+
+
+def test_pagina_toont_streepjes_zonder_rooster(pad):
+    _maak_onoplosbare_database(pad)
+    at = _pagina(pad)
+    at = next(b for b in at.button if b.label == "Rooster berekenen").click().run()
+    waarden = {m.label: m.value for m in at.metric}
+    assert waarden["Status"] == "onoplosbaar"
+    assert waarden["Schendingen"] == waarden["Strafscore"] == waarden["Tussenuren klassen"] == "-"
