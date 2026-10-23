@@ -350,6 +350,18 @@ Op verzoek van het team, buiten de stappen van PLAN.md.
 - De grote variant staat niet in de tests als oplostest (die duurt te lang); alleen de aantallen, de bezetting en de validatie zijn getest.
 - Rekenen op deze variant blokkeert de pagina Rooster tot de solver klaar is.
 
+### Fix: crash bij een verouderd rooster (23 oktober 2026)
+
+Gevonden bij het doorklikken door het team: `KeyError` in `rooster_csv` op de pagina Rooster.
+
+**Oorzaak:** de pagina bewaarde het berekende rooster in `st.session_state` en toonde het ook als de database intussen veranderd was (bijvoorbeeld via een ander tabblad of een andere databank in de zijbalk). Verwijst dat oude rooster naar een tijdslot dat niet meer bestaat, dan crasht de weergave.
+
+**Oplossing:** `Berekening` onthoudt nu op welke `ProbleemData` het rooster berekend is (`service.is_actueel`). Klopt dat niet meer met de database, dan gooit de pagina het resultaat weg en meldt ze "De gegevens zijn veranderd sinds de laatste berekening. Bereken het rooster opnieuw."
+
+**Bestanden:** `src/service.py`, `pages/2_Rooster.py`, `tests/test_service.py` (regressietest die de crash eerst reproduceerde, en een test voor `is_actueel`).
+
+**Testresultaat:** `pytest`: 123 geslaagd, 0 overgeslagen.
+
 ## Geblokkeerd
 
 Niets.

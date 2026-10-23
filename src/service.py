@@ -31,6 +31,12 @@ class Berekening:
     tussenuren: int = 0
     bewaard: bool = False  # True als het rooster uit de database komt
     uitleg: tuple[str, ...] = ()  # waarom er geen rooster is (alleen bij 'onoplosbaar')
+    data: ProbleemData | None = None  # de gegevens waarop het rooster berekend is
+
+
+def is_actueel(berekening: Berekening, data: ProbleemData) -> bool:
+    """Hoort deze berekening nog bij de gegevens zoals ze nu in de database staan?"""
+    return berekening.data == data
 
 
 def open_database(pad: str | Path) -> sqlite3.Connection:
@@ -94,7 +100,7 @@ def bereken(data: ProbleemData, instellingen: Instellingen | None = None) -> Ber
     if resultaat.status == "onoplosbaar":
         tijdslimiet = min(10.0, (instellingen or Instellingen()).tijdslimiet_s)
         uitleg = verklaar(data, tijdslimiet).teksten
-    return Berekening(resultaat, schendingen, tussenuren, uitleg=uitleg)
+    return Berekening(resultaat, schendingen, tussenuren, uitleg=uitleg, data=data)
 
 
 def bewaar(pad: str | Path, toewijzingen: tuple[Toewijzing, ...]) -> None:
@@ -117,4 +123,6 @@ def bewaard_rooster(pad: str | Path, data: ProbleemData) -> Berekening | None:
         return None
     schendingen = tuple(controleer(data, toewijzingen))
     tussenuren = sum(tel_tussenuren(data, toewijzingen).values())
-    return Berekening(Resultaat("geldig", toewijzingen, 0.0), schendingen, tussenuren, True)
+    return Berekening(
+        Resultaat("geldig", toewijzingen, 0.0), schendingen, tussenuren, True, data=data
+    )

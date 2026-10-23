@@ -133,3 +133,32 @@ def test_pagina_crasht_niet_op_onoplosbaar_probleem(pad):
     assert not at.exception
     assert any("geen rooster" in e.value for e in at.error)
     assert any("maximum van 1 uur per dag" in i.value for i in at.info)
+
+
+def test_pagina_gooit_verouderd_rooster_weg_als_de_gegevens_veranderen(pad):
+    """Regressie: KeyError als de database na het rekenen verandert (bijv. in een ander tabblad)."""
+    from src import beheer
+
+    service.vul_voorbeeld(pad, "voorbeeld")
+    at = _pagina(pad)
+    at = next(b for b in at.button if b.label == "Rooster berekenen").click().run()
+    assert len(at.table) == 3
+    # buiten deze sessie om: minder tijdslots, dus tijdslot-ids uit het oude rooster bestaan niet meer
+    con = service.open_database(pad)
+    beheer.maak_tijdslots(con, {"maandag": 3})
+    con.close()
+    at.run()
+    assert not at.exception
+    assert len(at.table) == 0
+    assert any("gegevens zijn veranderd" in i.value for i in at.info)
+
+
+def test_is_actueel(pad, klein_probleem):
+    from dataclasses import replace
+
+    service.vul_voorbeeld(pad, "voorbeeld")
+    data, _ = service.laad(pad)
+    berekening = service.Berekening(service.Resultaat("geldig", (), 0.0), (), data=data)
+    assert service.is_actueel(berekening, service.laad(pad)[0])  # opnieuw ingelezen: gelijk
+    assert not service.is_actueel(berekening, replace(data, tijdslots=data.tijdslots[:3]))
+    assert not service.is_actueel(berekening, klein_probleem)

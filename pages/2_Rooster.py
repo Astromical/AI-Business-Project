@@ -34,7 +34,13 @@ if st.button("Rooster berekenen", disabled=service.heeft_fouten(meldingen)):
     with st.spinner("Het rooster wordt berekend..."):
         st.session_state["berekening"] = service.bereken(data, instellingen)
 
-berekening = st.session_state.get("berekening") or service.bewaard_rooster(pad, data)
+berekening = st.session_state.get("berekening")
+if berekening is not None and not service.is_actueel(berekening, data):
+    # de database is veranderd sinds het rekenen (bijvoorbeeld in een ander tabblad)
+    st.session_state.pop("berekening", None)
+    berekening = None
+    st.info("De gegevens zijn veranderd sinds de laatste berekening. Bereken het rooster opnieuw.")
+berekening = berekening or service.bewaard_rooster(pad, data)
 if berekening is not None:
     resultaat = berekening.resultaat
     kolommen = st.columns(5)
