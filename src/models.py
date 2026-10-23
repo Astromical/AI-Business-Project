@@ -132,9 +132,10 @@ class Resultaat:
 
     status: Status
     toewijzingen: tuple[Toewijzing, ...]
-    oplostijd_s: float
+    oplostijd_s: float  # totale tijd: zoeken plus verbeteren
     strafscore: int = 0
     straf_per_regel: dict[str, int] = field(default_factory=dict)
+    tijd_zoeken_s: float = 0.0  # tijd tot het eerste geldige rooster (fase 1)
 
 
 @dataclass(frozen=True)
@@ -156,9 +157,14 @@ class Schending:
 
 @dataclass(frozen=True)
 class Instellingen:
-    """Tijdslimiet en gewichten van de zachte regels."""
+    """Tijd om te verbeteren, gewichten van de zachte regels en de zoekgrens.
+
+    tijdslimiet_s geldt voor fase 2 (verbeteren) en begint pas te lopen zodra er een
+    geldig rooster is. max_tijd_zoeken_s is de bovengrens voor fase 1 (zoeken).
+    """
 
     tijdslimiet_s: float = 30
     gewichten: dict[str, int] = field(
         default_factory=lambda: dict(STANDAARD_GEWICHTEN)
     )
+    max_tijd_zoeken_s: float = 300

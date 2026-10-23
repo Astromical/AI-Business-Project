@@ -1,5 +1,10 @@
 # Standaardinstellingen van de solver. De app neemt deze waarden over in de zijbalk.
+
+# Tijd om een geldig rooster te verbeteren (fase 2). Loopt pas zodra er een geldig rooster is.
 tijdslimiet_s = 30
+
+# Bovengrens voor het zoeken naar het eerste geldige rooster (fase 1).
+max_tijd_zoeken_s = 300
 
 # Strafpunten per tussenuur e.d.; gewicht 0 schakelt een zachte regel uit.
 # Alleen Z1 is gebouwd; Z2 tot en met Z4 zijn (nog) niet in gebruik.

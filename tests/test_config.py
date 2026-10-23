@@ -39,5 +39,14 @@ def test_tijdslimiet_van_een_seconde_wordt_gerespecteerd(tmp_path):
     data = laad_probleem(con)
     con.close()
     resultaat = solve(data, Instellingen(1))
-    assert resultaat.status in ("optimaal", "geldig", "geen_oplossing_binnen_tijd")
-    assert resultaat.oplostijd_s < 5
+    # de tijdslimiet geldt voor het verbeteren; het zoeken naar een geldig rooster telt niet mee
+    assert resultaat.status in ("optimaal", "geldig")
+    assert resultaat.oplostijd_s - resultaat.tijd_zoeken_s < 3
+
+
+def test_zoekgrens_wordt_gelezen(tmp_path):
+    pad = tmp_path / "c.toml"
+    pad.write_text("tijdslimiet_s = 20\nmax_tijd_zoeken_s = 120\n", encoding="utf-8")
+    instellingen = laad_instellingen(pad)
+    assert (instellingen.tijdslimiet_s, instellingen.max_tijd_zoeken_s) == (20, 120)
+    assert laad_instellingen(STANDAARD_CONFIG).max_tijd_zoeken_s == 300

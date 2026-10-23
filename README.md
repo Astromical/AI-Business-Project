@@ -33,7 +33,7 @@ python -m src.cli check                     # berekenen en onafhankelijk control
 ## De twee pagina's
 
 - **Gegevens**: dagen en uren per dag instellen, en leraren, lokalen, onbeschikbaarheid en lessen invullen of aanpassen. Bij het opslaan wordt alleen gewijzigd wat de gebruiker echt aanpast; foute invoer geeft een melding en laat de database ongewijzigd. Tijdslots opnieuw aanmaken wist de onbeschikbaarheid en het bewaarde rooster (de app waarschuwt eerst).
-- **Rooster**: toont de aantallen en de meldingen van de validatie, berekent het rooster en toont status, oplostijd, schendingen, strafscore en tussenuren. Het rooster is te bekijken per klas, per leraar en per lokaal, op te slaan in de database en te downloaden als CSV. Is er geen rooster mogelijk, dan staat er een uitleg bij. De tijdslimiet en het gewicht van de zachte regel stel je in de zijbalk in (standaardwaarden in `config.toml`).
+- **Rooster**: toont de aantallen en de meldingen van de validatie, berekent het rooster en toont status, oplostijd, schendingen, strafscore en tussenuren. Het rooster is te bekijken per klas, per leraar en per lokaal, op te slaan in de database en te downloaden als CSV. Is er geen rooster mogelijk, dan staat er een uitleg bij. De tijd om te verbeteren en het gewicht van de zachte regel stel je in de zijbalk in (standaardwaarden in `config.toml`).
 
 ## Regels
 
@@ -61,20 +61,20 @@ Gewicht 0 schakelt Z1 uit. Z2 tot en met Z4 uit het plan zijn niet gebouwd.
 
 6 klassen, 10 leraren, 7 lokalen, 30 tijdslots en 144 lesuren, gemeten op een gewone laptop:
 
-- oplostijd: ongeveer 7,5 seconden voor beide fases samen (limiet 30 seconden), status `optimaal`
+- oplostijd: ongeveer 7,5 seconden voor beide fases samen, status `optimaal` (het optimum is al gevonden voor de 30 seconden verbetertijd om zijn)
 - strafscore: 0 (geen enkel tussenuur voor een klas); zonder Z1 telt een willekeurig geldig rooster ongeveer 20 tussenuren
 - schendingen volgens de checker: 0
 
 ## Hoe de solver rekent: twee fases
 
-1. **Fase 1** zoekt alleen een rooster dat alle harde regels H1–H7 haalt, zonder naar tussenuren te kijken. Dat gaat het snelst.
-2. **Fase 2** vertrekt van dat rooster en vermindert de tussenuren (Z1) in de resterende tijd.
+1. **Fase 1 (zoeken)** zoekt alleen een rooster dat alle harde regels H1–H7 haalt, zonder naar tussenuren te kijken. Dat duurt zo lang als nodig, tot hoogstens `max_tijd_zoeken_s` (standaard 300 seconden, in `config.toml`).
+2. **Fase 2 (verbeteren)** begint pas als er een geldig rooster is, vertrekt van dat rooster en vermindert de tussenuren (Z1). De tijdslimiet uit de zijbalk (`tijdslimiet_s`, standaard 30 seconden) geldt alleen voor deze fase.
 
-Zo is er altijd een werkbaar rooster zodra fase 1 er één vindt; fase 2 kan het alleen beter maken. Krijgt fase 2 in de resterende tijd niets beters, dan blijft het rooster uit fase 1 staan (status `geldig`). Alleen als fase 1 binnen de limiet niets vindt, is er geen rooster. Fase 2 krijgt altijd minstens 1 seconde, dus de totale tijd kan de limiet net iets overschrijden.
+Zo is er altijd een werkbaar rooster zodra fase 1 er één vindt; fase 2 kan het alleen beter maken. Krijgt fase 2 niets beters, dan blijft het rooster uit fase 1 staan (status `geldig`). Alleen als fase 1 binnen de zoekgrens niets vindt, is er geen rooster. De app toont hoe lang zoeken en verbeteren elk duurden. De totale rekentijd is dus zoeken plus verbeteren en kan langer zijn dan de tijdslimiet.
 
 ## Grote variant
 
-`--variant groot` (in de app: **Groot voorbeeld laden (traag)**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten: met de standaardlimiet van 30 seconden geeft de solver een werkbaar rooster met status `geldig` en nog tussenuren (bijvoorbeeld strafscore 880, het verschilt per run); met een limiet van 90 seconden vindt hij na ongeveer 54 seconden het optimum (0 tussenuren). Handig om te laten zien wat de tijdslimiet doet.
+`--variant groot` (in de app: **Groot voorbeeld laden (traag)**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten: zoeken naar een geldig rooster duurt ongeveer 15 seconden; daarna verbetert de solver 30 seconden, dus in totaal ongeveer 45 seconden. Het resultaat is een werkbaar rooster met status `geldig` en nog tussenuren (bijvoorbeeld strafscore 880, het verschilt per run). Met meer verbetertijd in de zijbalk worden dat er minder; in een eerdere meting met 90 seconden was het rooster na ongeveer 54 seconden optimaal (0 tussenuren). Handig om te laten zien wat de verbetertijd doet.
 
 ## Tests
 
