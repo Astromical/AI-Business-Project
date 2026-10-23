@@ -209,8 +209,8 @@ Harde regels mogen nooit geschonden worden; zachte regels geven strafpunten die 
 
 | Sessie | Taak | Wat | Prio | SP | Status |
 | --- | --- | --- | --- | --- | --- |
-| S1.1 | T1 | Projectopzet | Must | 1 | Te doen |
-| S1.2 | T2, T5 | Domeinmodel en testopzet | Must | 3 | Te doen |
+| S1.1 | T1 | Projectopzet | Must | 1 | Klaar |
+| S1.2 | T2, T5 | Domeinmodel en testopzet | Must | 3 | Klaar |
 | S1.3 | T3 | SQLite-schema en voorbeelddata | Must | 2 | Te doen |
 | S1.4 | T4 | Loader met validatie | Must | 3 | Te doen |
 | S1.5 | T6 | Solver met harde regels H1–H4 | Must | 5 | Te doen |
