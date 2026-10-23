@@ -79,6 +79,25 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 - `maak_lesuren` staat nu in `src/loader.py`; de kopie in `tests/conftest.py` blijft bestaan zodat de fixtures los van de loader blijven.
 - `valideer` geeft tot nu toe alleen meldingen met ernst `fout`; `waarschuwing` wordt nog niet gebruikt.
 
+### S1.5 · Solver met harde regels H1–H4 (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `src/constraints.py` (H1–H4), `src/solver.py`, `tests/test_solver.py`
+- gewijzigd: `src/cli.py` (opdracht `solve`)
+
+**Testresultaat:**
+
+- `pytest`: 40 geslaagd, 0 overgeslagen
+- oplostijd voor de voorbeelddata (144 lesuren): ongeveer 3,8 s, status `optimaal` (zonder zachte regels is elk geldig rooster optimaal)
+- `klein_probleem` geeft een geldig rooster, `onmogelijk_probleem` geeft `onoplosbaar`; H1–H4 hebben elk een test die de uitkomst met gewone Python natelt
+
+**Open punten:**
+
+- Nog zonder lokaaltype: de CLI toont daarom lessen in een verkeerd lokaal (bijvoorbeeld nederlands in de sporthal). Dat lost S2.1 (H5) op.
+- `solve` gebruikt 8 werkers (`num_workers = 8`).
+- `python -m src.cli solve` heeft de extra optie `--tijdslimiet`.
+
 ## Sprint 2
 
 ## Sprint 3

@@ -6,7 +6,10 @@ import argparse
 from pathlib import Path
 
 from src.db import maak_schema, verbind
+from src.loader import laad_probleem, valideer
+from src.models import ProbleemData, Toewijzing
 from src.seed import LABEL, VARIANTEN, seed
+from src.solver import solve
 
 STANDAARD_PAD = "data/rooster.db"
 
@@ -25,6 +28,53 @@ def _seed(pad: str, variant: str) -> None:
     print(LABEL)
 
 
+def rooster_per_klas_tekst(data: ProbleemData, toewijzingen: tuple[Toewijzing, ...]) -> str:
+    """Het rooster als tekst, één blok per klas (rijen zijn uren, kolommen dagen)."""
+    plek = {(t.lesuur.klas, t.tijdslot_id): t for t in toewijzingen}
+    uren = sorted({slot.uur for slot in data.tijdslots})
+    regels: list[str] = []
+    for klas in data.klassen:
+        regels.append(f"\nKlas {klas}")
+        regels.append("uur " + "".join(f"{dag[:5]:<14}" for dag in data.dagen))
+        for uur in uren:
+            cellen = []
+            for dag in data.dagen:
+                slot = next((s for s in data.tijdslots if s.dag == dag and s.uur == uur), None)
+                t = plek.get((klas, slot.id)) if slot else None
+                cellen.append(f"{t.lesuur.vak[:8]} {t.lokaal_id}" if t else "-")
+            regels.append(f"{uur:<4}" + "".join(f"{c:<14}" for c in cellen))
+    return "\n".join(regels)
+
+
+def _laad(pad: str) -> ProbleemData | None:
+    """Laad de database en toon de meldingen; None bij een fout."""
+    if not Path(pad).exists():
+        print(f"Database '{pad}' bestaat niet. Maak hem eerst met: python -m src.cli seed")
+        return None
+    con = verbind(pad)
+    try:
+        data = laad_probleem(con)
+    finally:
+        con.close()
+    meldingen = valideer(data)
+    for melding in meldingen:
+        print(f"{melding.ernst.upper()}: {melding.tekst}")
+    if any(m.ernst == "fout" for m in meldingen):
+        return None
+    return data
+
+
+def _solve(pad: str, tijdslimiet_s: float) -> None:
+    """Laad, valideer, los op en druk het rooster af."""
+    data = _laad(pad)
+    if data is None:
+        return
+    resultaat = solve(data, tijdslimiet_s)
+    print(f"Status: {resultaat.status} ({resultaat.oplostijd_s:.1f} s)")
+    if resultaat.toewijzingen:
+        print(rooster_per_klas_tekst(data, resultaat.toewijzingen))
+
+
 def main(argv: list[str] | None = None) -> None:
     """Verwerk de opdrachtregel."""
     parser = argparse.ArgumentParser(prog="python -m src.cli")
@@ -32,9 +82,14 @@ def main(argv: list[str] | None = None) -> None:
     p_seed = sub.add_parser("seed", help="maak de database met voorbeelddata")
     p_seed.add_argument("--pad", default=STANDAARD_PAD)
     p_seed.add_argument("--variant", choices=VARIANTEN, default="voorbeeld")
+    p_solve = sub.add_parser("solve", help="los het rooster op")
+    p_solve.add_argument("--pad", default=STANDAARD_PAD)
+    p_solve.add_argument("--tijdslimiet", type=float, default=30)
     args = parser.parse_args(argv)
     if args.opdracht == "seed":
         _seed(args.pad, args.variant)
+    elif args.opdracht == "solve":
+        _solve(args.pad, args.tijdslimiet)
 
 
 if __name__ == "__main__":
