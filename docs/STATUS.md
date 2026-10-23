@@ -281,6 +281,29 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 - Een tijdslot wordt alleen genoemd als de analyse bij één enkele oorzaak per tijdslot laat zien dat het oplost.
 - Het deletiefilter geeft één minimale set; bij meerdere gelijkwaardige oorzaken (bijvoorbeeld twee leraren die allebei kunnen helpen) wordt er één genoemd.
 
+### S3.5 · Beheerpagina voor gegevens (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `pages/1_Gegevens.py`, `src/beheer.py`, `tests/test_beheer.py`
+- gewijzigd: `src/db.py` (`sla_tabel_op`, `lees_tabel`, `maak_tijdslots_opnieuw`, `OpslaanFout`)
+
+**Testresultaat:**
+
+- `pytest`: 119 geslaagd, 0 overgeslagen (ongeveer 82 s)
+- opslaan werkt met een upsert (`INSERT ... ON CONFLICT DO UPDATE`) voor nieuwe en gewijzigde rijen en `DELETE` voor alleen de echt verwijderde rijen; de hele tabel wordt nooit gewist
+- getest: geldige wijziging; les met onbekende leraar geweigerd met een Nederlandse melding en database ongewijzigd; rollback na een fout (een geldige rij naast een ongeldige wordt niet half opgeslagen); een leraar wijzigen laat diens onbeschikbaarheid staan; een leraar met lessen verwijderen mislukt zonder gevolgen; lege sleutel en dubbele rij geweigerd; onbekende tabelnamen geweigerd
+- tijdslots opnieuw aanmaken wist de onbeschikbaarheid en het bewaarde rooster (eerst `ingepland` leeggemaakt) en laat de lessen staan
+- vanuit een lege database zijn tijdslots, leraren, lokalen, onbeschikbaarheid en lessen ingevuld via dezelfde functies als de pagina, waarna `valideer` en `solve` een geldig rooster geven zonder schendingen
+- AppTest: de beheerpagina start zonder fouten met een lege database en toont de waarschuwing (en een uitgeschakelde knop tot bevestiging) bij bestaande tijdslots
+
+**Open punten:**
+
+- `st.data_editor` zelf (typen en klikken in de tabel) is niet geautomatiseerd getest, omdat AppTest dat niet ondersteunt; de logica erachter staat in `src/beheer.py` en is getest. Controleer de pagina één keer met de hand in de browser.
+- Een id van een bestaande rij aanpassen telt als verwijderen en nieuw aanmaken; bij een leraar met lessen of onbeschikbaarheid wordt dat geweigerd of leidt het tot verlies van de onbeschikbaarheid van de oude id. Pas liever de naam aan dan het id.
+- In de tabel Onbeschikbaar kiest de gebruiker dag en uur in plaats van een tijdslot-id.
+- Een gevulde `ingepland`-tabel wordt niet automatisch gewist bij het wijzigen van lessen; een bewaard rooster wordt wel bij het openen opnieuw gecontroleerd.
+
 ## Geblokkeerd
 
 Niets.

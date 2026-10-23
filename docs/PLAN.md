@@ -223,7 +223,7 @@ Harde regels mogen nooit geschonden worden; zachte regels geven strafpunten die 
 | S3.2 | T13 | Instellingen: tijdslimiet en gewichten | Should | 2 | Klaar |
 | S3.3 | T14 | Rooster opslaan en exporteren | Should | 1 | Klaar |
 | S3.4 | T15 | Uitleg bij onoplosbaar rooster | Should | 5 | Klaar |
-| S3.5 | T19 | Beheerpagina voor gegevens | Should | 3 | Te doen |
+| S3.5 | T19 | Beheerpagina voor gegevens | Should | 3 | Klaar |
 | S3.6 | T18 | Documentatie en demo | Must | 2 | Te doen |
 
 Sprint 1 telt 14 SP, sprint 2 14 SP en sprint 3 18 SP. Sprint 3 is dus te vol: valt er tijd tekort, dan schuiven eerst S3.4 en daarna S3.2 naar Could. S3.6 doet het team altijd.
