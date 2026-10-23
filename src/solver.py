@@ -23,7 +23,8 @@ def maak_variabelen(
     alle_lokalen = tuple(lokaal.id for lokaal in data.lokalen)
     x: constraints.Variabelen = {}
     for l, lesuur in enumerate(data.lesuren):
-        lokalen = alle_lokalen if "H5" in uitgeschakeld else constraints.toegelaten_lokalen(lesuur, data)
+        h5_uit = "H5" in uitgeschakeld or f"H5:{lesuur.lokaaltype}" in uitgeschakeld
+        lokalen = alle_lokalen if h5_uit else constraints.toegelaten_lokalen(lesuur, data)
         for slot in data.tijdslots:
             for r in lokalen:
                 x[l, slot.id, r] = model.NewBoolVar(f"x_{l}_{slot.id}_{r}")

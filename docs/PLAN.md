@@ -222,7 +222,7 @@ Harde regels mogen nooit geschonden worden; zachte regels geven strafpunten die 
 | S3.1 | T12 | Zachte regel: geen tussenuren klassen | Should | 5 | Klaar |
 | S3.2 | T13 | Instellingen: tijdslimiet en gewichten | Should | 2 | Klaar |
 | S3.3 | T14 | Rooster opslaan en exporteren | Should | 1 | Klaar |
-| S3.4 | T15 | Uitleg bij onoplosbaar rooster | Should | 5 | Te doen |
+| S3.4 | T15 | Uitleg bij onoplosbaar rooster | Should | 5 | Klaar |
 | S3.5 | T19 | Beheerpagina voor gegevens | Should | 3 | Te doen |
 | S3.6 | T18 | Documentatie en demo | Must | 2 | Te doen |
 

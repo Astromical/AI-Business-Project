@@ -256,6 +256,31 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 - Een bewaard rooster wordt bij het openen met de checker gecontroleerd; als de gegevens daarna zijn aangepast, verschijnen de schendingen dus in de app.
 - Het rooster wordt gewist als de database opnieuw gevuld of leeggemaakt wordt (`leeg_database` wist ook `ingepland`).
 
+### S3.4 · Uitleg bij een onoplosbaar rooster (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `src/uitleg.py`, `tests/test_uitleg.py`
+- gewijzigd: `src/solver.py` (H5 kan per lokaaltype uit, `uitgeschakeld={"H5:lab"}`), `src/service.py` (`Berekening.uitleg`), `pages/2_Rooster.py` (uitleg onder de foutmelding), `tests/test_service.py`
+
+**Testresultaat:**
+
+- `pytest`: 105 geslaagd, 0 overgeslagen (ongeveer 79 s)
+- drie opzettelijk onmogelijke datasets, elk zonder fouten door `valideer` en toch `onoplosbaar`, geven elk de juiste oorzaak:
+    - twee leraren die alleen op uur 1 kunnen: H6, "Zonder de onbeschikbaarheid van … lukt het wel", met het tijdslot "maandag uur 2" dat uit de analyse blijkt
+    - twee klassen met een gewoon lokaal en een lab: H5 voor beide lokaaltypes samen (met alleen lab versoepeld botsen de gewone lessen op het ene gewone lokaal)
+    - een leraar met maximum 1 uur per dag die door een beschikbaarheidsbeperking twee uur op één dag moet geven: H7
+- elke gevonden set is aantoonbaar minimaal: de set lost het probleem op en zonder één van de versoepelingen lukt het niet meer
+- de pagina crasht niet op een onmogelijk probleem (AppTest met een database die door `valideer` komt maar onoplosbaar is)
+
+**Open punten:**
+
+- Gekozen is het "eenvoudiger alternatief" uit het plan (opnieuw oplossen met regels versoepeld, met een deletiefilter voor een minimale set), niet CP-SAT-assumpties. Versoepelbaar zijn H6 en H7 per leraar en H5 per lokaaltype.
+- Oorzaken in H1–H4 (te veel lessen tegelijk voor klas, leraar of lokaal) worden niet verder uitgesplitst; dan komt een algemene tekst.
+- Elke analyse-oplossing krijgt maximaal 10 s; bij een grote dataset kan de uitleg dus enkele tientallen seconden duren. Dit is niet op een grote onoplosbare dataset gemeten.
+- Een tijdslot wordt alleen genoemd als de analyse bij één enkele oorzaak per tijdslot laat zien dat het oplost.
+- Het deletiefilter geeft één minimale set; bij meerdere gelijkwaardige oorzaken (bijvoorbeeld twee leraren die allebei kunnen helpen) wordt er één genoemd.
+
 ## Geblokkeerd
 
 Niets.

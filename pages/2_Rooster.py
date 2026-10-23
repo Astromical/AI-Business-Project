@@ -49,6 +49,8 @@ if berekening is not None:
         st.error(f"{schending.regel}: {schending.tekst}")
     if resultaat.status == "onoplosbaar":
         st.error("Er bestaat geen rooster dat aan alle harde regels voldoet.")
+        for regel in berekening.uitleg:
+            st.info(regel)
     elif resultaat.status == "geen_oplossing_binnen_tijd":
         st.warning("Er is binnen de tijdslimiet geen rooster gevonden.")
     if berekening.bewaard:

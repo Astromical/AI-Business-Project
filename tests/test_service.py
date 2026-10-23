@@ -98,3 +98,38 @@ def test_zijbalk_gewicht_verandert_resultaat(pad):
     zonder = {m.label: m.value for m in at.metric}
     assert int(zonder["Tussenuren klassen"]) > 0
     assert zonder["Strafscore"] == "0"
+
+
+def _maak_onoplosbare_database(pad):
+    """Een database die door valideer komt, maar waarvoor geen rooster bestaat."""
+    con = service.open_database(pad)
+    with con:
+        con.executemany(
+            "INSERT INTO tijdslot VALUES (?, ?, ?)",
+            [(1, "maandag", 1), (2, "maandag", 2), (3, "dinsdag", 1)],
+        )
+        con.execute("INSERT INTO lokaal VALUES ('R1', 'Lokaal 1', 'regulier')")
+        con.execute("INSERT INTO leraar VALUES ('JAN', 'Jan', 1)")
+        con.execute("INSERT INTO leraar VALUES ('AN', 'An', 3)")
+        con.executemany("INSERT INTO onbeschikbaar VALUES ('AN', ?)", [(1,), (2,)])
+        con.execute("INSERT INTO les VALUES ('1A-WIS', 'wiskunde', '1A', 'JAN', 2, 'regulier')")
+        con.execute("INSERT INTO les VALUES ('1A-NED', 'nederlands', '1A', 'AN', 1, 'regulier')")
+    con.close()
+
+
+def test_onoplosbaar_probleem_geeft_uitleg_in_service(pad):
+    _maak_onoplosbare_database(pad)
+    data, meldingen = service.laad(pad)
+    assert not service.heeft_fouten(meldingen)
+    berekening = service.bereken(data)
+    assert berekening.resultaat.status == "onoplosbaar"
+    assert any("maximum van 1 uur per dag voor Jan" in regel for regel in berekening.uitleg)
+
+
+def test_pagina_crasht_niet_op_onoplosbaar_probleem(pad):
+    _maak_onoplosbare_database(pad)
+    at = _pagina(pad)
+    at = next(b for b in at.button if b.label == "Rooster berekenen").click().run()
+    assert not at.exception
+    assert any("geen rooster" in e.value for e in at.error)
+    assert any("maximum van 1 uur per dag" in i.value for i in at.info)

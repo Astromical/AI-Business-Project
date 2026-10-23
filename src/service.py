@@ -19,6 +19,7 @@ from src.models import (
 )
 from src.seed import seed
 from src.solver import solve
+from src.uitleg import verklaar
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,7 @@ class Berekening:
     schendingen: tuple[Schending, ...]
     tussenuren: int = 0
     bewaard: bool = False  # True als het rooster uit de database komt
+    uitleg: tuple[str, ...] = ()  # waarom er geen rooster is (alleen bij 'onoplosbaar')
 
 
 def open_database(pad: str | Path) -> sqlite3.Connection:
@@ -88,7 +90,11 @@ def bereken(data: ProbleemData, instellingen: Instellingen | None = None) -> Ber
     resultaat = solve(data, instellingen)
     schendingen = tuple(controleer(data, resultaat.toewijzingen)) if resultaat.toewijzingen else ()
     tussenuren = sum(tel_tussenuren(data, resultaat.toewijzingen).values())
-    return Berekening(resultaat, schendingen, tussenuren)
+    uitleg: tuple[str, ...] = ()
+    if resultaat.status == "onoplosbaar":
+        tijdslimiet = min(10.0, (instellingen or Instellingen()).tijdslimiet_s)
+        uitleg = verklaar(data, tijdslimiet).teksten
+    return Berekening(resultaat, schendingen, tussenuren, uitleg=uitleg)
 
 
 def bewaar(pad: str | Path, toewijzingen: tuple[Toewijzing, ...]) -> None:
