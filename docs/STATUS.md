@@ -117,6 +117,24 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 
 - `solve` en `bouw_model` hebben de parameter `uitgeschakeld: frozenset[str]` (bijvoorbeeld `{"H5"}`), alleen bedoeld voor tests.
 
+### S2.2 · Maximum uren per dag (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `tests/test_h7.py`
+- gewijzigd: `src/constraints.py` (H7), `src/solver.py`, `src/loader.py` (nieuwe fout in `valideer`)
+
+**Testresultaat:**
+
+- `pytest`: 52 geslaagd, 0 overgeslagen
+- oplostijd voor de voorbeelddata met H1–H7: ongeveer 4 s
+- H7-test: maximum 1 en 3 lesuren over 3 dagen geeft precies 1 uur per dag; zonder de regel (`uitgeschakeld={"H7"}`) wordt een onoplosbare dataset oplosbaar
+- `valideer` meldt een leraar met meer lesuren per week dan `max_uren_per_dag × dagen`
+
+**Open punten:**
+
+- Geen.
+
 ## Sprint 3
 
 ## Geblokkeerd

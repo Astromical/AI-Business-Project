@@ -86,6 +86,15 @@ def _controleer_leraren(data: ProbleemData) -> list[Melding]:
     meldingen = []
     for leraar in data.leraren:
         beschikbaar = len(ids - leraar.onbeschikbaar)
+        ruimte = leraar.max_uren_per_dag * len(data.dagen)
+        if aantal[leraar.id] > ruimte:
+            meldingen.append(
+                Melding(
+                    "fout",
+                    f"Leraar {leraar.naam} heeft {aantal[leraar.id]} lesuren, maar mag per dag "
+                    f"maximaal {leraar.max_uren_per_dag} uur geven ({ruimte} uur in {len(data.dagen)} dagen).",
+                )
+            )
         if aantal[leraar.id] > beschikbaar:
             meldingen.append(
                 Melding(

@@ -49,6 +49,16 @@ def h6_onbeschikbaarheid(model: cp_model.CpModel, x: Variabelen, data: ProbleemD
             model.Add(var == 0)
 
 
+def h7_max_uren_per_dag(model: cp_model.CpModel, x: Variabelen, data: ProbleemData) -> None:
+    """H7: een leraar geeft per dag niet meer dan zijn maximum."""
+    leraar = [uur.leraar_id for uur in data.lesuren]
+    dag = {slot.id: slot.dag for slot in data.tijdslots}
+    maximum = {l.id: l.max_uren_per_dag for l in data.leraren}
+    groepen = _groepeer(x, lambda l, s, r: (leraar[l], dag[s]))
+    for (leraar_id, _), vars_ in groepen.items():
+        model.Add(sum(vars_) <= maximum[leraar_id])
+
+
 def h2_lokaal_een_les(model: cp_model.CpModel, x: Variabelen, data: ProbleemData) -> None:
     """H2: een lokaal heeft per tijdslot hoogstens één les."""
     for vars_ in _groepeer(x, lambda l, s, r: (s, r)).values():

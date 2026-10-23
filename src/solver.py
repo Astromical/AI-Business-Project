@@ -42,6 +42,8 @@ def bouw_model(
     constraints.h4_klas_een_les(model, x, data)
     if "H6" not in uitgeschakeld:
         constraints.h6_onbeschikbaarheid(model, x, data)
+    if "H7" not in uitgeschakeld:
+        constraints.h7_max_uren_per_dag(model, x, data)
     return model, x
 
 

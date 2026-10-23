@@ -215,7 +215,7 @@ Harde regels mogen nooit geschonden worden; zachte regels geven strafpunten die 
 | S1.4 | T4 | Loader met validatie | Must | 3 | Klaar |
 | S1.5 | T6 | Solver met harde regels H1–H4 | Must | 5 | Klaar |
 | S2.1 | T7 | Lokaaltype en beschikbaarheid (H5, H6) | Must | 3 | Klaar |
-| S2.2 | T8 | Maximum uren per dag (H7) | Should | 2 | Te doen |
+| S2.2 | T8 | Maximum uren per dag (H7) | Should | 2 | Klaar |
 | S2.3 | T9 | Onafhankelijke roostercontrole | Must | 3 | Te doen |
 | S2.4 | T10 | Streamlit: laden en oplossen | Must | 3 | Te doen |
 | S2.5 | T11 | Roosterweergave per klas, leraar, lokaal | Must | 3 | Te doen |
