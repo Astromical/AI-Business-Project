@@ -31,6 +31,10 @@ def zijbalk() -> str:
             service.vul_voorbeeld(pad, "onmogelijk")
             _wis_berekening()
             st.success("Onmogelijk voorbeeld geladen.")
+        if st.button("Groot voorbeeld laden (traag)"):
+            service.vul_voorbeeld(pad, "groot")
+            _wis_berekening()
+            st.success("Groot voorbeeld geladen: rekenen duurt langer dan 30 seconden.")
         st.caption(LABEL)
         st.divider()
         zeker = st.checkbox("Ik weet zeker dat ik alles wil wissen")

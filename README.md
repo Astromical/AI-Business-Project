@@ -25,7 +25,7 @@ De app opent in de browser. Kies in de zijbalk **Voorbeelddata laden** (of vul z
 Zonder browser kan het ook in de terminal:
 
 ```bash
-python -m src.cli seed                      # voorbeelddata in data/rooster.db (--variant onmogelijk voor de onmogelijke variant)
+python -m src.cli seed                      # voorbeelddata in data/rooster.db (--variant onmogelijk of --variant groot)
 python -m src.cli solve                     # rooster berekenen en per klas afdrukken
 python -m src.cli check                     # berekenen en onafhankelijk controleren op H1-H7
 ```
@@ -64,6 +64,10 @@ Gewicht 0 schakelt Z1 uit. Z2 tot en met Z4 uit het plan zijn niet gebouwd.
 - oplostijd: ongeveer 4 tot 5 seconden (limiet 30 seconden), status `optimaal`
 - strafscore: 0 (geen enkel tussenuur voor een klas); zonder Z1 telt een willekeurig geldig rooster ongeveer 20 tussenuren
 - schendingen volgens de checker: 0
+
+## Grote variant
+
+`--variant groot` (in de app: **Groot voorbeeld laden (traag)**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten: met de standaardlimiet van 30 seconden geeft de solver status `geldig` met 65 tussenuren (strafscore 650), dus nog niet optimaal; met een limiet van 90 seconden vindt hij na ongeveer 56 seconden het optimum (0 tussenuren). Handig om te laten zien wat de tijdslimiet doet.
 
 ## Tests
 

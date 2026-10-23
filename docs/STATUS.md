@@ -332,6 +332,24 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 - Sprintreview 3 (eindpresentatie en retrospective) en de "Open keuzes voor het team" onderaan `docs/PLAN.md` zijn nog aan het team.
 - Een teamlid moet elke stap nog reviewen (Definition of Done per sessie).
 
+### Extra: grote voorbeeldvariant (23 oktober 2026)
+
+Op verzoek van het team, buiten de stappen van PLAN.md.
+
+**Bestanden:** gewijzigd: `src/seed.py` (variant `groot`), `src/ui.py` (knop "Groot voorbeeld laden (traag)"), `tests/test_db_seed.py`, `README.md`.
+
+**Testresultaat:** `pytest`: 121 geslaagd, 0 overgeslagen.
+
+**Gemeten op de grote variant** (16 klassen, 28 leraren, 16 lokalen, 40 tijdslots, 512 lesuren; gewone lokalen 84% bezet, labs 80%, gym 60%):
+
+- limiet 30 s: status `geldig` na 30,6 s, 65 tussenuren (strafscore 650), 0 schendingen
+- limiet 90 s: status `optimaal` na 55,8 s, 0 tussenuren
+
+**Open punten:**
+
+- De grote variant staat niet in de tests als oplostest (die duurt te lang); alleen de aantallen, de bezetting en de validatie zijn getest.
+- Rekenen op deze variant blokkeert de pagina Rooster tot de solver klaar is.
+
 ## Geblokkeerd
 
 Niets.

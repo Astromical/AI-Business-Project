@@ -109,3 +109,28 @@ def test_cli_seed(tmp_path, capsys):
     con = verbind(pad)
     assert _tel(con, "SELECT SUM(aantal_per_week) FROM les") == 144
     con.close()
+
+
+def test_seed_groot_aantallen_en_bezetting(con):
+    seed(con, "groot")
+    assert _tel(con, "SELECT COUNT(DISTINCT klas) FROM les") == 16
+    assert _tel(con, "SELECT COUNT(*) FROM leraar") == 28
+    assert _tel(con, "SELECT COUNT(*) FROM lokaal") == 16
+    assert _tel(con, "SELECT COUNT(*) FROM tijdslot") == 40
+    assert _tel(con, "SELECT SUM(aantal_per_week) FROM les") == 512
+    for (uren,) in con.execute("SELECT SUM(aantal_per_week) FROM les GROUP BY klas"):
+        assert uren == 32
+    per_type = con.execute(
+        """SELECT l.lokaaltype, SUM(l.aantal_per_week),
+                  (SELECT COUNT(*) FROM lokaal r WHERE r.type = l.lokaaltype)
+           FROM les l GROUP BY l.lokaaltype"""
+    ).fetchall()
+    for _, uren, lokalen in per_type:
+        assert uren <= 0.85 * lokalen * 40  # krap, maar niet onmogelijk
+
+
+def test_seed_groot_komt_door_de_validatie(con):
+    from src.loader import laad_probleem, valideer
+
+    seed(con, "groot")
+    assert [m for m in valideer(laad_probleem(con)) if m.ernst == "fout"] == []
