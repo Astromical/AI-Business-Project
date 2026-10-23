@@ -31,7 +31,7 @@ for melding in meldingen:
         st.warning(melding.tekst)
 
 if st.button("Rooster berekenen", disabled=service.heeft_fouten(meldingen)):
-    with st.spinner("Het rooster wordt berekend..."):
+    with st.spinner("Eerst een geldig rooster zoeken, daarna verbeteren..."):
         st.session_state["berekening"] = service.bereken(data, instellingen)
 
 berekening = st.session_state.get("berekening")
@@ -59,9 +59,19 @@ if berekening is not None:
         for regel in berekening.uitleg:
             st.info(regel)
     elif resultaat.status == "geen_oplossing_binnen_tijd":
-        st.warning("Er is binnen de tijdslimiet geen rooster gevonden.")
+        st.warning(
+            f"Na {instellingen.max_tijd_zoeken_s:.0f} seconden zoeken is nog geen geldig rooster "
+            "gevonden. Controleer of de gegevens niet te krap zijn, of verhoog max_tijd_zoeken_s "
+            "in config.toml."
+        )
     if berekening.bewaard:
         st.caption("Dit is het rooster dat eerder in de database is opgeslagen.")
+    else:
+        verbeteren = resultaat.oplostijd_s - resultaat.tijd_zoeken_s
+        st.caption(
+            f"Zoeken naar een geldig rooster: {resultaat.tijd_zoeken_s:.1f} s. "
+            f"Verbeteren: {verbeteren:.1f} s."
+        )
     if resultaat.toewijzingen:
         opslaan, download = st.columns(2)
         if opslaan.button("Opslaan in database"):

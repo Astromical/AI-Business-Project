@@ -28,5 +28,5 @@ python -m src.cli seed                       # terug naar de werkende situatie
 ## Als er iets misgaat
 
 - **De app start niet:** controleer of de virtuele omgeving actief is en `pip install -r requirements.txt` gelukt is.
-- **Het rekenen duurt langer dan verwacht:** de tijdslimiet staat standaard op 30 seconden; daarna toont de app het beste rooster dat gevonden is.
+- **Het rekenen duurt langer dan verwacht:** de solver zoekt eerst een geldig rooster (hoogstens 5 minuten) en verbetert het daarna nog 30 seconden; daarna toont de app het beste rooster dat gevonden is.
 - **Een leeg scherm op de pagina Rooster:** laad eerst de voorbeelddata in de zijbalk.

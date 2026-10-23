@@ -60,7 +60,7 @@ def bouw_model(
 
 
 GEEN_ZACHTE_REGELS: dict[str, int] = {"Z1": 0}
-MINIMUM_FASE_2_S = 1.0  # fase 2 krijgt altijd minstens zoveel tijd om het startrooster te laden
+MINIMUM_FASE_2_S = 1.0  # fase 2 krijgt minstens zoveel tijd om het startrooster te laden
 Oplossing = dict[tuple[int, int, str], int]
 
 
@@ -85,24 +85,24 @@ def solve(
     instellingen: Instellingen | None = None,
     uitgeschakeld: frozenset[str] = frozenset(),
 ) -> Resultaat:
-    """Los het rooster op in twee fases en geef status, toewijzingen, oplostijd en strafpunten.
+    """Los het rooster op in twee fases en geef status, toewijzingen, tijden en strafpunten.
 
-    Fase 1 zoekt alleen een rooster dat alle harde regels haalt. Lukt dat, dan
-    verbetert fase 2 dat rooster voor de zachte regels in de resterende tijd, met
-    het rooster uit fase 1 als startpunt. Zo is er altijd een werkbaar rooster
-    zodra er één gevonden is. Zonder 'instellingen' gelden de standaardwaarden.
+    Fase 1 zoekt alleen een rooster dat alle harde regels haalt, tot hoogstens
+    max_tijd_zoeken_s. Lukt dat, dan begint de tijdslimiet te lopen: fase 2 verbetert
+    dat rooster voor de zachte regels, met het rooster uit fase 1 als startpunt. Zo is
+    er altijd een werkbaar rooster zodra er één gevonden is.
     """
     instellingen = instellingen or Instellingen()
     model, x, _ = bouw_model(data, uitgeschakeld, GEEN_ZACHTE_REGELS)
-    solver, status = _los_op(model, instellingen.tijdslimiet_s)
+    solver, status = _los_op(model, instellingen.max_tijd_zoeken_s)
     tijd = solver.WallTime()
     if status not in ("optimaal", "geldig"):
-        return Resultaat(status, (), tijd)
+        return Resultaat(status, (), tijd, tijd_zoeken_s=tijd)
     oplossing = {sleutel: solver.Value(var) for sleutel, var in x.items()}
     if instellingen.gewichten.get("Z1", 0) <= 0:  # geen gebouwde zachte regel actief
-        return Resultaat(status, _toewijzingen(data, oplossing), tijd)
-    rest = max(instellingen.tijdslimiet_s - tijd, MINIMUM_FASE_2_S)
-    return _verbeter(data, uitgeschakeld, instellingen.gewichten, oplossing, rest, tijd)
+        return Resultaat(status, _toewijzingen(data, oplossing), tijd, tijd_zoeken_s=tijd)
+    limiet = max(instellingen.tijdslimiet_s, MINIMUM_FASE_2_S)
+    return _verbeter(data, uitgeschakeld, instellingen.gewichten, oplossing, limiet, tijd)
 
 
 def _verbeter(
@@ -122,10 +122,14 @@ def _verbeter(
     if status in ("optimaal", "geldig"):
         oplossing = {sleutel: solver.Value(var) for sleutel, var in x.items()}
         straf = {regel: gewichten[regel] * solver.Value(som) for regel, som in straffen.items()}
-        return Resultaat(status, _toewijzingen(data, oplossing), tijd, sum(straf.values()), straf)
+        return Resultaat(
+            status, _toewijzingen(data, oplossing), tijd, sum(straf.values()), straf, tijd_fase_1
+        )
     # Fase 2 kwam niet tot een rooster: houd het rooster uit fase 1 en reken de straf uit.
     straf = waardeer(data, uitgeschakeld, gewichten, start)
-    return Resultaat("geldig", _toewijzingen(data, start), tijd, sum(straf.values()), straf)
+    return Resultaat(
+        "geldig", _toewijzingen(data, start), tijd, sum(straf.values()), straf, tijd_fase_1
+    )
 
 
 def waardeer(

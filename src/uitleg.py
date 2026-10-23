@@ -54,7 +54,7 @@ def _pas_toe(
 def _oplosbaar(data: ProbleemData, versoepelingen: set[Versoepeling], tijdslimiet_s: float) -> bool:
     """Is er een rooster als deze regels versoepeld zijn? (Geen tijd = niet bewezen.)"""
     versoepeld, uitgeschakeld = _pas_toe(data, versoepelingen)
-    instellingen = Instellingen(tijdslimiet_s, GEEN_ZACHTE_REGELS)
+    instellingen = Instellingen(tijdslimiet_s, GEEN_ZACHTE_REGELS, tijdslimiet_s)
     return solve(versoepeld, instellingen, uitgeschakeld).status in ("optimaal", "geldig")
 
 
@@ -78,7 +78,7 @@ def _slots_die_helpen(
     for slot_id in sorted(leraar.onbeschikbaar):
         aangepast = replace(leraar, onbeschikbaar=leraar.onbeschikbaar - {slot_id})
         leraren = tuple(aangepast if l.id == leraar.id else l for l in data.leraren)
-        instellingen = Instellingen(tijdslimiet_s, GEEN_ZACHTE_REGELS)
+        instellingen = Instellingen(tijdslimiet_s, GEEN_ZACHTE_REGELS, tijdslimiet_s)
         if solve(replace(data, leraren=leraren), instellingen).status in ("optimaal", "geldig"):
             helpt.append(slot_id)
     return helpt

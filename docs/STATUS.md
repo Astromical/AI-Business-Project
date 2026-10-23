@@ -387,6 +387,28 @@ Op verzoek van het team: eerst een werkbaar rooster, dan verbeteren. Aanleiding:
 - De terugvaloptie (fase 2 vindt niets) is getest door de tweede solveraanroep in de test bewust te laten mislukken (monkeypatch); de rest gebruikt de echte solver.
 - Vindt fase 1 binnen de limiet niets, dan is er nog steeds geen rooster. De versnelling uit het plan (lokalen achteraf toewijzen) zou fase 1 sneller maken, maar is niet gebouwd.
 
+### Tijdslimiet pas vanaf een geldig rooster (23 oktober 2026)
+
+Op verzoek van het team: de tijdslimiet geldt alleen voor het verbeteren, niet voor het zoeken naar een eerste geldig rooster.
+
+**Wat veranderd is:**
+
+- `Instellingen` heeft een nieuw veld `max_tijd_zoeken_s` (standaard 300 s, in `config.toml`). Fase 1 zoekt tot er een geldig rooster is, tot hoogstens die grens. Fase 2 krijgt daarna de volledige `tijdslimiet_s`, niet wat er overblijft.
+- `Resultaat` heeft een nieuw veld `tijd_zoeken_s`; `oplostijd_s` blijft de totale tijd. De app en de CLI tonen zoeken en verbeteren apart.
+- De schuif in de zijbalk heet nu "Tijd om te verbeteren (seconden)". De melding bij "geen oplossing" noemt de zoekgrens.
+- De uitleg bij een onoplosbaar rooster gebruikt per analyse-oplossing nog steeds een korte grens (10 s), ook voor het zoeken.
+
+**Bestanden:** `src/models.py`, `src/solver.py`, `src/config.py`, `config.toml`, `src/uitleg.py`, `src/cli.py`, `src/ui.py`, `pages/2_Rooster.py`, `tests/test_config.py`, `tests/test_twee_fases.py`, `README.md`, `docs/DEMO.md`.
+
+**Testresultaat:** `pytest`: 131 geslaagd, 0 overgeslagen (ongeveer 3 min).
+
+**Gemeten:** grote variant met verbetertijd 30 s: `geldig` na 45,1 s in totaal (zoeken plus 30 s verbeteren), strafscore 880, 0 schendingen.
+
+**Open punten:**
+
+- Streamlit kan een lopende berekening niet netjes onderbreken; in het slechtste geval wacht de gebruiker tot de zoekgrens (5 minuten).
+- De versnelling uit het plan (lokalen achteraf toewijzen, symmetrie wegnemen) is nog niet gebouwd; die zou het zoeken korter maken.
+
 ## Geblokkeerd
 
 Niets.

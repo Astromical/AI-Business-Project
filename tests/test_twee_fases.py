@@ -62,6 +62,31 @@ def test_zonder_zachte_regel_alleen_fase_1(klein_probleem, monkeypatch):
     assert len(aanroepen) == 1
 
 
+def test_tijdslimiet_loopt_pas_na_een_geldig_rooster(klein_probleem, monkeypatch):
+    """Fase 1 krijgt de zoekgrens, fase 2 de volledige tijdslimiet (niet wat er overblijft)."""
+    limieten = []
+    echte_los_op = solver_module._los_op
+    monkeypatch.setattr(
+        solver_module, "_los_op", lambda m, t: limieten.append(t) or echte_los_op(m, t)
+    )
+    resultaat = solve(klein_probleem, Instellingen(7, {"Z1": 10}, max_tijd_zoeken_s=40))
+    assert limieten == [40, 7]
+    assert 0 < resultaat.tijd_zoeken_s <= resultaat.oplostijd_s
+
+
+def test_zoekgrens_bereikt_geeft_geen_rooster(monkeypatch, klein_probleem):
+    """Vindt fase 1 niets binnen de zoekgrens, dan is er geen rooster (en geen fase 2)."""
+    echte_los_op = solver_module._los_op
+    monkeypatch.setattr(
+        solver_module,
+        "_los_op",
+        lambda m, t: (echte_los_op(m, t)[0], "geen_oplossing_binnen_tijd"),
+    )
+    resultaat = solve(klein_probleem, Instellingen(10))
+    assert resultaat.status == "geen_oplossing_binnen_tijd"
+    assert resultaat.toewijzingen == ()
+
+
 @pytest.fixture(scope="module")
 def groot(tmp_path_factory):
     con = verbind(tmp_path_factory.mktemp("groot") / "g.db")

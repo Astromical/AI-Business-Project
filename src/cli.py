@@ -9,7 +9,7 @@ from src.checker import controleer
 from src.db import maak_schema, verbind
 from src.loader import laad_probleem, valideer
 from src.config import laad_instellingen
-from src.models import Instellingen, ProbleemData, Toewijzing
+from src.models import Instellingen, ProbleemData, Resultaat, Toewijzing
 from src.seed import LABEL, VARIANTEN, seed
 from src.solver import solve
 
@@ -71,7 +71,16 @@ def _instellingen(tijdslimiet_s: float | None) -> Instellingen:
     basis = laad_instellingen()
     if tijdslimiet_s is None:
         return basis
-    return Instellingen(tijdslimiet_s, basis.gewichten)
+    return Instellingen(tijdslimiet_s, basis.gewichten, basis.max_tijd_zoeken_s)
+
+
+def _tijden(resultaat: Resultaat) -> str:
+    """Status met de tijd voor zoeken en verbeteren."""
+    verbeteren = resultaat.oplostijd_s - resultaat.tijd_zoeken_s
+    return (
+        f"Status: {resultaat.status} ({resultaat.oplostijd_s:.1f} s: "
+        f"zoeken {resultaat.tijd_zoeken_s:.1f} s, verbeteren {verbeteren:.1f} s)"
+    )
 
 
 def _solve(pad: str, tijdslimiet_s: float | None) -> None:
@@ -80,7 +89,7 @@ def _solve(pad: str, tijdslimiet_s: float | None) -> None:
     if data is None:
         return
     resultaat = solve(data, _instellingen(tijdslimiet_s))
-    print(f"Status: {resultaat.status} ({resultaat.oplostijd_s:.1f} s)")
+    print(_tijden(resultaat))
     if resultaat.toewijzingen:
         print(rooster_per_klas_tekst(data, resultaat.toewijzingen))
 
@@ -91,7 +100,7 @@ def _check(pad: str, tijdslimiet_s: float | None) -> None:
     if data is None:
         return
     resultaat = solve(data, _instellingen(tijdslimiet_s))
-    print(f"Status: {resultaat.status} ({resultaat.oplostijd_s:.1f} s)")
+    print(_tijden(resultaat))
     if not resultaat.toewijzingen:
         print("Geen rooster om te controleren.")
         return
