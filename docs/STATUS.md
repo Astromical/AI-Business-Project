@@ -41,6 +41,27 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 - De omzetting les → lesuren staat voorlopig als hulpfunctie `maak_lesuren` in `tests/conftest.py`; de echte omzetting hoort in `loader.py` (S1.4).
 - `klein_probleem` heeft 1 regulier lokaal en 1 lab (5 regulier- en 3 lablesuren), zodat het ook met H5–H7 oplosbaar blijft. `onmogelijk_probleem` heeft als enige oorzaak dat klas 1A 7 lesuren heeft voor 6 tijdslots.
 
+### S1.3 · SQLite-schema en voorbeelddata (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `data/schema.sql`, `src/db.py`, `src/seed.py`, `src/cli.py`, `tests/test_db_seed.py`
+
+**Testresultaat:**
+
+- `pytest`: 21 geslaagd, 0 overgeslagen
+- `python -m src.cli seed` maakt `data/rooster.db` met 144 lesuren (6 klassen × 24, 10 leraren, 7 lokalen, 30 tijdslots, 2 leraren met onbeschikbaarheid)
+- `--variant onmogelijk`: klas 1A heeft 32 lesuren op 30 tijdslots (152 lesuren in totaal); dit is de enige oorzaak
+- Foute invoer (les met onbekende leraar, ongeldig lokaaltype) geeft een `IntegrityError` (getest)
+- Oplosbaarheidscheck (getest): elke leraar heeft hoogstens tijdslots min onbeschikbaarheid aan uren (meeste: 24 van 28 voor Dubois); regulier 102 van 150 (68%), lab 24 van 30 (80%), gym 18 van 30 (60%), allemaal onder 85%
+
+**Open punten:**
+
+- `data/schema.sql` gebruikt `CREATE TABLE IF NOT EXISTS` (PLAN.md heeft `CREATE TABLE`), zodat `maak_schema` een bestaande database niet laat falen.
+- `seed` wist eerst alle tabellen (`leeg_database`) en maakt daarna de data aan; het schema moet al bestaan (`maak_schema`, in de CLI gedaan).
+- Voor de voorbeelddata is gekozen voor een volle week van 30 tijdslots (geen vrije woensdagnamiddag); `maak_tijdslots` ondersteunt een kortere woensdag al. De open keuzes in PLAN.md zijn nog niet beslist.
+- `.venv` bestond nog niet in deze checkout en is aangemaakt met `pip install -r requirements.txt` (staat in `.gitignore`).
+
 ## Sprint 2
 
 ## Sprint 3
