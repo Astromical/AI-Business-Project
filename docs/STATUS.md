@@ -62,6 +62,23 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 - Voor de voorbeelddata is gekozen voor een volle week van 30 tijdslots (geen vrije woensdagnamiddag); `maak_tijdslots` ondersteunt een kortere woensdag al. De open keuzes in PLAN.md zijn nog niet beslist.
 - `.venv` bestond nog niet in deze checkout en is aangemaakt met `pip install -r requirements.txt` (staat in `.gitignore`).
 
+### S1.4 · Loader met validatie (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `src/loader.py`, `tests/test_loader.py`
+
+**Testresultaat:**
+
+- `pytest`: 31 geslaagd, 0 overgeslagen
+- de voorbeelddata laadt (144 lesuren) zonder fouten of waarschuwingen
+- elke controle heeft een eigen test: klas te veel uren, leraar te veel uren, geen lokaal van type, te weinig plaatsen per type, geen tijdslots, geen lessen
+
+**Open punten:**
+
+- `maak_lesuren` staat nu in `src/loader.py`; de kopie in `tests/conftest.py` blijft bestaan zodat de fixtures los van de loader blijven.
+- `valideer` geeft tot nu toe alleen meldingen met ernst `fout`; `waarschuwing` wordt nog niet gebruikt.
+
 ## Sprint 2
 
 ## Sprint 3
