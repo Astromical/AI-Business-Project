@@ -4,6 +4,7 @@ from collections import Counter
 
 from src.loader import maak_lesuren, valideer
 from src.models import Leraar, Les, Lokaal, ProbleemData, Tijdslot
+from src.models import Instellingen
 from src.solver import solve
 
 DAGEN = ("maandag", "dinsdag", "woensdag")
@@ -24,21 +25,21 @@ def _per_dag(data, resultaat):
 
 def test_h7_spreidt_lesuren_over_drie_dagen():
     data = _data(maximum=1, uren=3)
-    resultaat = solve(data, 10)
+    resultaat = solve(data, Instellingen(10))
     assert _per_dag(data, resultaat) == {dag: 1 for dag in DAGEN}
 
 
 def test_h7_faalt_zonder_regel():
     # 4 uren met maximum 1 per dag over 3 dagen kan niet; zonder H7 wel
     data = _data(maximum=1, uren=4)
-    assert solve(data, 10).status == "onoplosbaar"
-    zonder = solve(data, 10, uitgeschakeld=frozenset({"H7"}))
+    assert solve(data, Instellingen(10)).status == "onoplosbaar"
+    zonder = solve(data, Instellingen(10), uitgeschakeld=frozenset({"H7"}))
     assert zonder.status in ("optimaal", "geldig")
 
 
 def test_h7_respecteert_hoger_maximum():
     data = _data(maximum=2, uren=5)
-    resultaat = solve(data, 10)
+    resultaat = solve(data, Instellingen(10))
     assert max(_per_dag(data, resultaat).values()) <= 2
 
 

@@ -5,11 +5,12 @@ from pathlib import Path
 import streamlit as st
 
 from src import service
-from src.ui import zijbalk
+from src.ui import instellingen_zijbalk, zijbalk
 from src.views import SOORTEN, keuzes, rooster_stijl
 
 st.set_page_config(page_title="Rooster", layout="wide")
 pad = zijbalk()
+instellingen = instellingen_zijbalk()
 
 st.title("Rooster")
 
@@ -31,7 +32,7 @@ for melding in meldingen:
 
 if st.button("Rooster berekenen", disabled=service.heeft_fouten(meldingen)):
     with st.spinner("Het rooster wordt berekend..."):
-        st.session_state["berekening"] = service.bereken(data)
+        st.session_state["berekening"] = service.bereken(data, instellingen)
 
 berekening = st.session_state.get("berekening")
 if berekening is not None:

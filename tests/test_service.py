@@ -26,7 +26,7 @@ def test_voorbeeld_laden_en_berekenen(pad):
     data, meldingen = service.laad(pad)
     assert not service.heeft_fouten(meldingen)
     assert service.aantallen(data)["Lesuren"] == 144
-    berekening = service.bereken(data, 30)
+    berekening = service.bereken(data)
     assert berekening.resultaat.status in ("optimaal", "geldig")
     assert berekening.schendingen == ()
 
@@ -84,3 +84,17 @@ def test_pagina_berekent_rooster(pad):
 def test_startpagina_start():
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
     assert not at.exception
+
+
+def test_zijbalk_gewicht_verandert_resultaat(pad):
+    service.vul_voorbeeld(pad, "voorbeeld")
+    at = _pagina(pad)
+    assert at.slider(key="gewicht_z1").value == 10
+    at = next(b for b in at.button if b.label == "Rooster berekenen").click().run()
+    met = {m.label: m.value for m in at.metric}
+    assert met["Tussenuren klassen"] == "0"
+    at.slider(key="gewicht_z1").set_value(0)
+    at = next(b for b in at.run().button if b.label == "Rooster berekenen").click().run()
+    zonder = {m.label: m.value for m in at.metric}
+    assert int(zonder["Tussenuren klassen"]) > 0
+    assert zonder["Strafscore"] == "0"

@@ -8,7 +8,8 @@ from pathlib import Path
 from src.checker import controleer
 from src.db import maak_schema, verbind
 from src.loader import laad_probleem, valideer
-from src.models import ProbleemData, Toewijzing
+from src.config import laad_instellingen
+from src.models import Instellingen, ProbleemData, Toewijzing
 from src.seed import LABEL, VARIANTEN, seed
 from src.solver import solve
 
@@ -65,23 +66,31 @@ def _laad(pad: str) -> ProbleemData | None:
     return data
 
 
-def _solve(pad: str, tijdslimiet_s: float) -> None:
+def _instellingen(tijdslimiet_s: float | None) -> Instellingen:
+    """Instellingen uit config.toml, met eventueel een andere tijdslimiet."""
+    basis = laad_instellingen()
+    if tijdslimiet_s is None:
+        return basis
+    return Instellingen(tijdslimiet_s, basis.gewichten)
+
+
+def _solve(pad: str, tijdslimiet_s: float | None) -> None:
     """Laad, valideer, los op en druk het rooster af."""
     data = _laad(pad)
     if data is None:
         return
-    resultaat = solve(data, tijdslimiet_s)
+    resultaat = solve(data, _instellingen(tijdslimiet_s))
     print(f"Status: {resultaat.status} ({resultaat.oplostijd_s:.1f} s)")
     if resultaat.toewijzingen:
         print(rooster_per_klas_tekst(data, resultaat.toewijzingen))
 
 
-def _check(pad: str, tijdslimiet_s: float) -> None:
+def _check(pad: str, tijdslimiet_s: float | None) -> None:
     """Los op en controleer het rooster onafhankelijk van de solver."""
     data = _laad(pad)
     if data is None:
         return
-    resultaat = solve(data, tijdslimiet_s)
+    resultaat = solve(data, _instellingen(tijdslimiet_s))
     print(f"Status: {resultaat.status} ({resultaat.oplostijd_s:.1f} s)")
     if not resultaat.toewijzingen:
         print("Geen rooster om te controleren.")
@@ -101,10 +110,10 @@ def main(argv: list[str] | None = None) -> None:
     p_seed.add_argument("--variant", choices=VARIANTEN, default="voorbeeld")
     p_solve = sub.add_parser("solve", help="los het rooster op")
     p_solve.add_argument("--pad", default=STANDAARD_PAD)
-    p_solve.add_argument("--tijdslimiet", type=float, default=30)
+    p_solve.add_argument("--tijdslimiet", type=float, default=None)
     p_check = sub.add_parser("check", help="los op en controleer het rooster")
     p_check.add_argument("--pad", default=STANDAARD_PAD)
-    p_check.add_argument("--tijdslimiet", type=float, default=30)
+    p_check.add_argument("--tijdslimiet", type=float, default=None)
     args = parser.parse_args(argv)
     if args.opdracht == "seed":
         _seed(args.pad, args.variant)

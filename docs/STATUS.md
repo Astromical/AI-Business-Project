@@ -215,6 +215,28 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 - `solve(..., gewichten=None)` gebruikt de standaardgewichten uit `models.py`; S3.2 vervangt dit door een `Instellingen`-object.
 - Z2 tot en met Z4 zijn niet gebouwd (Could).
 
+### S3.2 · Instellingen: tijdslimiet en gewichten (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `config.toml`, `src/config.py`, `tests/test_config.py`
+- gewijzigd: `src/solver.py` (`solve(data, instellingen)`), `src/service.py`, `src/cli.py`, `src/ui.py` (schuifregelaars in de zijbalk), `pages/2_Rooster.py`, bestaande tests (aangepast aan de nieuwe `solve`-aanroep)
+
+**Testresultaat:**
+
+- `pytest`: 93 geslaagd, 0 overgeslagen (ongeveer 52 s)
+- `config.toml` wordt met `tomllib` ingelezen; ontbrekende waarden krijgen de standaardwaarde
+- gewicht 0 voor Z1 schakelt de regel uit (geen strafvariabelen, `straf_per_regel` leeg)
+- een tijdslimiet van 1 seconde wordt gerespecteerd (oplostijd onder 5 s op de voorbeelddata)
+- AppTest: de schuifregelaar voor Z1 verandert het resultaat zichtbaar (gewicht 10: 0 tussenuren; gewicht 0: meer dan 0 tussenuren)
+
+**Open punten:**
+
+- `solve` heeft nu de signatuur `solve(data, instellingen=None, uitgeschakeld=frozenset())`; de oude `tijdslimiet_s`-parameter is vervangen.
+- De CLI gebruikt `config.toml`; `--tijdslimiet` overschrijft alleen de tijdslimiet.
+- De zijbalk toont alleen schuifregelaars voor tijdslimiet en Z1, omdat Z2 tot en met Z4 niet gebouwd zijn.
+- De instellingen worden niet in de database bewaard (zoals in het plan).
+
 ## Geblokkeerd
 
 Niets.

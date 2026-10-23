@@ -10,6 +10,7 @@ from src.db import maak_schema, verbind
 from src.loader import laad_probleem
 from src.models import Toewijzing
 from src.seed import seed
+from src.models import Instellingen
 from src.solver import solve
 
 # (les_id, volgnummer): (tijdslot_id, lokaal_id) voor een geldig rooster van klein_probleem
@@ -91,7 +92,7 @@ def test_h7_te_veel_uren_op_een_dag(klein_probleem):
 
 
 def test_solver_rooster_klein_probleem_is_schoon(klein_probleem):
-    resultaat = solve(klein_probleem, 10)
+    resultaat = solve(klein_probleem, Instellingen(10))
     assert controleer(klein_probleem, resultaat.toewijzingen) == []
 
 
@@ -106,7 +107,7 @@ def voorbeeld(tmp_path):
 
 
 def test_solver_rooster_voorbeelddata_is_schoon(voorbeeld):
-    resultaat = solve(voorbeeld, 30)
+    resultaat = solve(voorbeeld, Instellingen(30))
     assert len(resultaat.toewijzingen) == 144
     assert controleer(voorbeeld, resultaat.toewijzingen) == []
 

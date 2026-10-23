@@ -7,6 +7,7 @@ from src.db import maak_schema, verbind
 from src.loader import laad_probleem, maak_lesuren
 from src.models import Leraar, Les, Lokaal, ProbleemData, Tijdslot, Toewijzing
 from src.seed import seed
+from src.models import Instellingen
 from src.solver import solve
 
 GEEN_Z1 = {"Z1": 0}
@@ -31,7 +32,7 @@ def test_checker_telt_tussenuur():
 
 
 def test_klein_geval_beste_rooster_heeft_geen_tussenuren(klein_probleem):
-    resultaat = solve(klein_probleem, 10)
+    resultaat = solve(klein_probleem, Instellingen(10))
     assert resultaat.straf_per_regel == {"Z1": 0}
     assert sum(tel_tussenuren(klein_probleem, resultaat.toewijzingen).values()) == 0
 
@@ -39,7 +40,7 @@ def test_klein_geval_beste_rooster_heeft_geen_tussenuren(klein_probleem):
 def test_z1_kiest_het_rooster_zonder_tussenuur():
     # drie vrije uren, twee lessen: uur 1 en 3 zou een tussenuur geven
     data = _een_dag(frozenset())
-    resultaat = solve(data, 10)
+    resultaat = solve(data, Instellingen(10))
     assert sorted(t.tijdslot_id for t in resultaat.toewijzingen) != [1, 3]
     assert resultaat.strafscore == 0
 
@@ -47,7 +48,7 @@ def test_z1_kiest_het_rooster_zonder_tussenuur():
 def test_onvermijdelijk_tussenuur_wordt_gestraft():
     # Jan kan alleen op uur 1 en 3: het tussenuur is niet te vermijden
     data = _een_dag(frozenset({2}))
-    resultaat = solve(data, 10)
+    resultaat = solve(data, Instellingen(10))
     assert resultaat.straf_per_regel == {"Z1": 10}
     assert resultaat.strafscore == 10
     assert sum(tel_tussenuren(data, resultaat.toewijzingen).values()) == 1
@@ -55,12 +56,12 @@ def test_onvermijdelijk_tussenuur_wordt_gestraft():
 
 def test_gewicht_bepaalt_strafscore():
     data = _een_dag(frozenset({2}))
-    assert solve(data, 10, gewichten={"Z1": 3}).strafscore == 3
+    assert solve(data, Instellingen(10, {"Z1": 3})).strafscore == 3
 
 
 def test_gewicht_nul_schakelt_z1_uit():
     data = _een_dag(frozenset({2}))
-    resultaat = solve(data, 10, gewichten=GEEN_Z1)
+    resultaat = solve(data, Instellingen(10, GEEN_Z1))
     assert resultaat.strafscore == 0
     assert resultaat.straf_per_regel == {}
 
@@ -76,8 +77,8 @@ def voorbeeld(tmp_path_factory):
 
 
 def test_voorbeelddata_z1_beter_dan_nulmeting(voorbeeld):
-    nul = solve(voorbeeld, 30, gewichten=GEEN_Z1)
-    met = solve(voorbeeld, 30)
+    nul = solve(voorbeeld, Instellingen(30, GEEN_Z1))
+    met = solve(voorbeeld, Instellingen(30))
     nul_gaten = sum(tel_tussenuren(voorbeeld, nul.toewijzingen).values())
     met_gaten = sum(tel_tussenuren(voorbeeld, met.toewijzingen).values())
     print(f"nulmeting {nul_gaten} tussenuren, met Z1 {met_gaten}, tijd {met.oplostijd_s:.1f}s")

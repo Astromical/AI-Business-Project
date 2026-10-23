@@ -5,7 +5,7 @@ from __future__ import annotations
 from ortools.sat.python import cp_model
 
 from src import constraints
-from src.models import STANDAARD_GEWICHTEN, ProbleemData, Resultaat, Status, Toewijzing
+from src.models import Instellingen, ProbleemData, Resultaat, Status, Toewijzing
 
 STATUS_VERTALING: dict[int, Status] = {
     cp_model.OPTIMAL: "optimaal",
@@ -50,7 +50,7 @@ def bouw_model(
         constraints.h6_onbeschikbaarheid(model, x, data)
     if "H7" not in uitgeschakeld:
         constraints.h7_max_uren_per_dag(model, x, data)
-    gewichten = STANDAARD_GEWICHTEN if gewichten is None else gewichten
+    gewichten = Instellingen().gewichten if gewichten is None else gewichten
     straffen: dict[str, cp_model.LinearExpr] = {}
     if gewichten.get("Z1", 0) > 0:
         straffen["Z1"] = sum(constraints.z1_tussenuren_klassen(model, x, data))
@@ -60,18 +60,18 @@ def bouw_model(
 
 def solve(
     data: ProbleemData,
-    tijdslimiet_s: float = 30,
+    instellingen: Instellingen | None = None,
     uitgeschakeld: frozenset[str] = frozenset(),
-    gewichten: dict[str, int] | None = None,
 ) -> Resultaat:
     """Los het rooster op en geef status, toewijzingen, oplostijd en strafpunten terug.
 
-    Zonder 'gewichten' gelden de standaardgewichten (Z1 = 10).
+    Zonder 'instellingen' gelden de standaardwaarden (30 s, Z1 = 10).
     """
-    gewichten = STANDAARD_GEWICHTEN if gewichten is None else gewichten
+    instellingen = instellingen or Instellingen()
+    gewichten = instellingen.gewichten
     model, x, straffen = bouw_model(data, uitgeschakeld, gewichten)
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = tijdslimiet_s
+    solver.parameters.max_time_in_seconds = instellingen.tijdslimiet_s
     solver.parameters.num_workers = 8
     code = solver.Solve(model)
     status = STATUS_VERTALING.get(code, "geen_oplossing_binnen_tijd")

@@ -5,6 +5,7 @@ from dataclasses import replace
 from src.constraints import toegelaten_lokalen
 from src.loader import maak_lesuren
 from src.models import Leraar, Les, Lokaal, ProbleemData
+from src.models import Instellingen
 from src.solver import solve
 
 
@@ -20,7 +21,7 @@ def test_toegelaten_lokalen_per_type(klein_probleem):
 
 
 def test_h5_lab_les_staat_in_het_lab(klein_probleem):
-    resultaat = solve(klein_probleem, 10)
+    resultaat = solve(klein_probleem, Instellingen(10))
     for t in resultaat.toewijzingen:
         soort = klein_probleem.lokaal_per_id[t.lokaal_id].type
         assert soort == t.lesuur.lokaaltype
@@ -29,7 +30,7 @@ def test_h5_lab_les_staat_in_het_lab(klein_probleem):
 def test_h5_precies_dat_ene_lokaal(klein_probleem):
     lessen = (Les("A", "bio", "1A", "JAN", 1, "lab"),)
     data = _klein(lessen, klein_probleem.lokalen, klein_probleem.leraren, klein_probleem.tijdslots)
-    resultaat = solve(data, 10)
+    resultaat = solve(data, Instellingen(10))
     assert [t.lokaal_id for t in resultaat.toewijzingen] == ["L1"]
 
 
@@ -38,8 +39,8 @@ def test_h5_faalt_zonder_regel(klein_probleem):
     lessen = tuple(Les(f"K{i}", "bio", f"K{i}", f"L{i}", 6, "lab") for i in range(2))
     leraren = (Leraar("L0", "A", 6), Leraar("L1", "B", 6))
     data = _klein(lessen, klein_probleem.lokalen, leraren, klein_probleem.tijdslots)
-    assert solve(data, 10).status == "onoplosbaar"
-    zonder = solve(data, 10, uitgeschakeld=frozenset({"H5"}))
+    assert solve(data, Instellingen(10)).status == "onoplosbaar"
+    zonder = solve(data, Instellingen(10), uitgeschakeld=frozenset({"H5"}))
     assert zonder.status in ("optimaal", "geldig")
 
 
@@ -48,7 +49,7 @@ def test_h6_leraar_beschikbaar_op_een_tijdslot(klein_probleem):
     jan = Leraar("JAN", "Jan", 3, frozenset(s.id for s in slots if s.id != 4))
     lessen = (Les("A", "wis", "1A", "JAN", 1, "regulier"),)
     data = _klein(lessen, klein_probleem.lokalen, (jan,), slots)
-    resultaat = solve(data, 10)
+    resultaat = solve(data, Instellingen(10))
     assert [t.tijdslot_id for t in resultaat.toewijzingen] == [4]
 
 
@@ -57,8 +58,8 @@ def test_h6_faalt_zonder_regel(klein_probleem):
     jan = Leraar("JAN", "Jan", 3, frozenset(s.id for s in slots if s.id != 4))
     lessen = (Les("A", "wis", "1A", "JAN", 2, "regulier"),)
     data = _klein(lessen, klein_probleem.lokalen, (jan,), slots)
-    assert solve(data, 10).status == "onoplosbaar"
-    zonder = solve(data, 10, uitgeschakeld=frozenset({"H6"}))
+    assert solve(data, Instellingen(10)).status == "onoplosbaar"
+    zonder = solve(data, Instellingen(10), uitgeschakeld=frozenset({"H6"}))
     assert zonder.status in ("optimaal", "geldig")
 
 
@@ -72,7 +73,7 @@ def test_voorbeelddata_met_h5_h6_blijft_oplosbaar(tmp_path):
     seed(con)
     data = laad_probleem(con)
     con.close()
-    resultaat = solve(data, 30)
+    resultaat = solve(data, Instellingen(30))
     assert resultaat.status in ("optimaal", "geldig")
     assert resultaat.oplostijd_s < 30
     for t in resultaat.toewijzingen:

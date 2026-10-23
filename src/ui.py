@@ -5,6 +5,8 @@ from __future__ import annotations
 import streamlit as st
 
 from src import service
+from src.config import laad_instellingen
+from src.models import Instellingen
 from src.seed import LABEL
 
 STANDAARD_PAD = "data/rooster.db"
@@ -37,3 +39,17 @@ def zijbalk() -> str:
             _wis_berekening()
             st.success("Database leeggemaakt.")
     return pad
+
+
+def instellingen_zijbalk() -> Instellingen:
+    """Toon schuifregelaars voor tijdslimiet en gewicht van Z1; start vanuit config.toml."""
+    standaard = laad_instellingen()
+    with st.sidebar:
+        st.header("Instellingen")
+        tijdslimiet = st.slider(
+            "Tijdslimiet (seconden)", 1, 120, int(standaard.tijdslimiet_s), key="tijdslimiet_s"
+        )
+        z1 = st.slider(
+            "Gewicht tussenuren klassen (Z1)", 0, 20, standaard.gewichten["Z1"], key="gewicht_z1"
+        )
+    return Instellingen(float(tijdslimiet), {**standaard.gewichten, "Z1": z1})

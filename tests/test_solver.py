@@ -11,12 +11,13 @@ from src.cli import main
 from src.db import maak_schema, verbind
 from src.loader import laad_probleem
 from src.seed import seed
+from src.models import Instellingen
 from src.solver import solve
 
 
 @pytest.fixture
 def resultaat(klein_probleem):
-    return solve(klein_probleem, tijdslimiet_s=10)
+    return solve(klein_probleem, Instellingen(10))
 
 
 def test_klein_probleem_geeft_geldig_rooster(klein_probleem, resultaat):
@@ -25,7 +26,7 @@ def test_klein_probleem_geeft_geldig_rooster(klein_probleem, resultaat):
 
 
 def test_onmogelijk_probleem_is_onoplosbaar(onmogelijk_probleem):
-    resultaat = solve(onmogelijk_probleem, tijdslimiet_s=10)
+    resultaat = solve(onmogelijk_probleem, Instellingen(10))
     assert resultaat.status == "onoplosbaar"
     assert resultaat.toewijzingen == ()
 
@@ -58,7 +59,7 @@ def test_voorbeelddata_binnen_30_seconden(tmp_path):
     seed(con)
     data = laad_probleem(con)
     con.close()
-    resultaat = solve(data, tijdslimiet_s=30)
+    resultaat = solve(data, Instellingen(30))
     assert resultaat.status in ("optimaal", "geldig")
     assert resultaat.oplostijd_s < 30
     assert len(resultaat.toewijzingen) == 144

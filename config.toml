@@ -1,0 +1,10 @@
+# Standaardinstellingen van de solver. De app neemt deze waarden over in de zijbalk.
+tijdslimiet_s = 30
+
+# Strafpunten per tussenuur e.d.; gewicht 0 schakelt een zachte regel uit.
+# Alleen Z1 is gebouwd; Z2 tot en met Z4 zijn (nog) niet in gebruik.
+[gewichten]
+Z1 = 10
+Z2 = 5
+Z3 = 5
+Z4 = 2
