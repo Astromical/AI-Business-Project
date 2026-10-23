@@ -1,0 +1,85 @@
+"""Rooster berekenen en bekijken."""
+
+from pathlib import Path
+
+import streamlit as st
+
+from src import service
+from src.ui import instellingen_zijbalk, zijbalk
+from src.views import SOORTEN, keuzes, rooster_csv, rooster_stijl
+
+st.set_page_config(page_title="Rooster", layout="wide")
+pad = zijbalk()
+instellingen = instellingen_zijbalk()
+
+st.title("Rooster")
+
+if not Path(pad).exists():
+    st.info("Er is nog geen database. Laad de voorbeelddata in de zijbalk.")
+    st.stop()
+
+data, meldingen = service.laad(pad)
+
+kolommen = st.columns(5)
+for kolom, (naam, aantal) in zip(kolommen, service.aantallen(data).items()):
+    kolom.metric(naam, aantal)
+
+for melding in meldingen:
+    if melding.ernst == "fout":
+        st.error(melding.tekst)
+    else:
+        st.warning(melding.tekst)
+
+if st.button("Rooster berekenen", disabled=service.heeft_fouten(meldingen)):
+    with st.spinner("Het rooster wordt berekend..."):
+        st.session_state["berekening"] = service.bereken(data, instellingen)
+
+berekening = st.session_state.get("berekening")
+if berekening is not None and not service.is_actueel(berekening, data):
+    # de database is veranderd sinds het rekenen (bijvoorbeeld in een ander tabblad)
+    st.session_state.pop("berekening", None)
+    berekening = None
+    st.info("De gegevens zijn veranderd sinds de laatste berekening. Bereken het rooster opnieuw.")
+berekening = berekening or service.bewaard_rooster(pad, data)
+if berekening is not None:
+    resultaat = berekening.resultaat
+    kolommen = st.columns(5)
+    kolommen[0].metric("Status", resultaat.status)
+    kolommen[1].metric(
+        "Oplostijd (s)", "-" if berekening.bewaard else f"{resultaat.oplostijd_s:.1f}"
+    )
+    kolommen[2].metric("Schendingen", len(berekening.schendingen))
+    kolommen[3].metric("Strafscore", resultaat.strafscore)
+    kolommen[4].metric("Tussenuren klassen", berekening.tussenuren)
+    for schending in berekening.schendingen:
+        st.error(f"{schending.regel}: {schending.tekst}")
+    if resultaat.status == "onoplosbaar":
+        st.error("Er bestaat geen rooster dat aan alle harde regels voldoet.")
+        for regel in berekening.uitleg:
+            st.info(regel)
+    elif resultaat.status == "geen_oplossing_binnen_tijd":
+        st.warning("Er is binnen de tijdslimiet geen rooster gevonden.")
+    if berekening.bewaard:
+        st.caption("Dit is het rooster dat eerder in de database is opgeslagen.")
+    if resultaat.toewijzingen:
+        opslaan, download = st.columns(2)
+        if opslaan.button("Opslaan in database"):
+            service.bewaar(pad, resultaat.toewijzingen)
+            st.success("Rooster opgeslagen.")
+        download.download_button(
+            "Download CSV",
+            rooster_csv(data, resultaat.toewijzingen),
+            file_name="rooster.csv",
+            mime="text/csv",
+        )
+        tabs = st.tabs(["Per klas", "Per leraar", "Per lokaal"])
+        for tab, soort in zip(tabs, SOORTEN):
+            with tab:
+                opties = keuzes(data, soort)
+                id_ = st.selectbox(
+                    f"Kies een {soort}",
+                    [i for i, _ in opties],
+                    format_func=dict(opties).get,
+                    key=f"keuze_{soort}",
+                )
+                st.table(rooster_stijl(data, resultaat.toewijzingen, soort, id_))

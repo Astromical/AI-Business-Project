@@ -211,20 +211,20 @@ Harde regels mogen nooit geschonden worden; zachte regels geven strafpunten die 
 | --- | --- | --- | --- | --- | --- |
 | S1.1 | T1 | Projectopzet | Must | 1 | Klaar |
 | S1.2 | T2, T5 | Domeinmodel en testopzet | Must | 3 | Klaar |
-| S1.3 | T3 | SQLite-schema en voorbeelddata | Must | 2 | Te doen |
-| S1.4 | T4 | Loader met validatie | Must | 3 | Te doen |
-| S1.5 | T6 | Solver met harde regels H1–H4 | Must | 5 | Te doen |
-| S2.1 | T7 | Lokaaltype en beschikbaarheid (H5, H6) | Must | 3 | Te doen |
-| S2.2 | T8 | Maximum uren per dag (H7) | Should | 2 | Te doen |
-| S2.3 | T9 | Onafhankelijke roostercontrole | Must | 3 | Te doen |
-| S2.4 | T10 | Streamlit: laden en oplossen | Must | 3 | Te doen |
-| S2.5 | T11 | Roosterweergave per klas, leraar, lokaal | Must | 3 | Te doen |
-| S3.1 | T12 | Zachte regel: geen tussenuren klassen | Should | 5 | Te doen |
-| S3.2 | T13 | Instellingen: tijdslimiet en gewichten | Should | 2 | Te doen |
-| S3.3 | T14 | Rooster opslaan en exporteren | Should | 1 | Te doen |
-| S3.4 | T15 | Uitleg bij onoplosbaar rooster | Should | 5 | Te doen |
-| S3.5 | T19 | Beheerpagina voor gegevens | Should | 3 | Te doen |
-| S3.6 | T18 | Documentatie en demo | Must | 2 | Te doen |
+| S1.3 | T3 | SQLite-schema en voorbeelddata | Must | 2 | Klaar |
+| S1.4 | T4 | Loader met validatie | Must | 3 | Klaar |
+| S1.5 | T6 | Solver met harde regels H1–H4 | Must | 5 | Klaar |
+| S2.1 | T7 | Lokaaltype en beschikbaarheid (H5, H6) | Must | 3 | Klaar |
+| S2.2 | T8 | Maximum uren per dag (H7) | Should | 2 | Klaar |
+| S2.3 | T9 | Onafhankelijke roostercontrole | Must | 3 | Klaar |
+| S2.4 | T10 | Streamlit: laden en oplossen | Must | 3 | Klaar |
+| S2.5 | T11 | Roosterweergave per klas, leraar, lokaal | Must | 3 | Klaar |
+| S3.1 | T12 | Zachte regel: geen tussenuren klassen | Should | 5 | Klaar |
+| S3.2 | T13 | Instellingen: tijdslimiet en gewichten | Should | 2 | Klaar |
+| S3.3 | T14 | Rooster opslaan en exporteren | Should | 1 | Klaar |
+| S3.4 | T15 | Uitleg bij onoplosbaar rooster | Should | 5 | Klaar |
+| S3.5 | T19 | Beheerpagina voor gegevens | Should | 3 | Klaar |
+| S3.6 | T18 | Documentatie en demo | Must | 2 | Klaar |
 
 Sprint 1 telt 14 SP, sprint 2 14 SP en sprint 3 18 SP. Sprint 3 is dus te vol: valt er tijd tekort, dan schuiven eerst S3.4 en daarna S3.2 naar Could. S3.6 doet het team altijd.
 

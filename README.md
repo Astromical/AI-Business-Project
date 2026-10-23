@@ -1,6 +1,8 @@
 # Schoolrooster-solver
 
-Prototype dat een weekrooster voor een middelbare school berekent met OR-Tools (CP-SAT), SQLite en Streamlit. Het plan staat in [docs/PLAN.md](docs/PLAN.md), de voortgang in [docs/STATUS.md](docs/STATUS.md).
+Prototype dat een weekrooster voor een middelbare school berekent met OR-Tools (CP-SAT), SQLite en Streamlit. Het plan staat in [docs/PLAN.md](docs/PLAN.md), de voortgang in [docs/STATUS.md](docs/STATUS.md) en een stappenplan voor de presentatie in [docs/DEMO.md](docs/DEMO.md).
+
+De meegeleverde gegevens zijn **verzonnen voorbeelddata**, geen echte schooldata.
 
 ## Installatie
 
@@ -12,8 +14,74 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-## Tests draaien
+## Opstarten
+
+```bash
+streamlit run app.py
+```
+
+De app opent in de browser. Kies in de zijbalk **Voorbeelddata laden** (of vul zelf gegevens in op de pagina Gegevens) en ga naar de pagina **Rooster**. De database staat standaard in `data/rooster.db`; die wordt aangemaakt en zit niet in git.
+
+Zonder browser kan het ook in de terminal:
+
+```bash
+python -m src.cli seed                      # voorbeelddata in data/rooster.db (--variant onmogelijk of --variant groot)
+python -m src.cli solve                     # rooster berekenen en per klas afdrukken
+python -m src.cli check                     # berekenen en onafhankelijk controleren op H1-H7
+```
+
+## De twee pagina's
+
+- **Gegevens**: dagen en uren per dag instellen, en leraren, lokalen, onbeschikbaarheid en lessen invullen of aanpassen. Bij het opslaan wordt alleen gewijzigd wat de gebruiker echt aanpast; foute invoer geeft een melding en laat de database ongewijzigd. Tijdslots opnieuw aanmaken wist de onbeschikbaarheid en het bewaarde rooster (de app waarschuwt eerst).
+- **Rooster**: toont de aantallen en de meldingen van de validatie, berekent het rooster en toont status, oplostijd, schendingen, strafscore en tussenuren. Het rooster is te bekijken per klas, per leraar en per lokaal, op te slaan in de database en te downloaden als CSV. Is er geen rooster mogelijk, dan staat er een uitleg bij. De tijdslimiet en het gewicht van de zachte regel stel je in de zijbalk in (standaardwaarden in `config.toml`).
+
+## Regels
+
+**Harde regels** worden nooit geschonden. Een onafhankelijke controle (`src/checker.py`, zonder OR-Tools) kijkt het rooster na.
+
+| Nr | Regel |
+| --- | --- |
+| H1 | Elk lesuur staat precies één keer ingepland |
+| H2 | Een lokaal heeft per tijdslot hoogstens één les |
+| H3 | Een leraar geeft per tijdslot hoogstens één les |
+| H4 | Een klas heeft per tijdslot hoogstens één les |
+| H5 | Een les gebruikt alleen een lokaal van het gevraagde type (regulier, lab of gym) |
+| H6 | Een leraar staat niet ingepland op een onbeschikbaar tijdslot |
+| H7 | Een leraar geeft per dag niet meer dan zijn maximum |
+
+**Zachte regel** (de solver minimaliseert de strafpunten):
+
+| Nr | Regel | Standaardgewicht |
+| --- | --- | --- |
+| Z1 | Geen tussenuren voor klassen | 10 |
+
+Gewicht 0 schakelt Z1 uit. Z2 tot en met Z4 uit het plan zijn niet gebouwd.
+
+## Resultaat op de voorbeelddata
+
+6 klassen, 10 leraren, 7 lokalen, 30 tijdslots en 144 lesuren, gemeten op een gewone laptop:
+
+- oplostijd: ongeveer 4 tot 5 seconden (limiet 30 seconden), status `optimaal`
+- strafscore: 0 (geen enkel tussenuur voor een klas); zonder Z1 telt een willekeurig geldig rooster ongeveer 20 tussenuren
+- schendingen volgens de checker: 0
+
+## Grote variant
+
+`--variant groot` (in de app: **Groot voorbeeld laden (traag)**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten: met de standaardlimiet van 30 seconden geeft de solver status `geldig` met 65 tussenuren (strafscore 650), dus nog niet optimaal; met een limiet van 90 seconden vindt hij na ongeveer 56 seconden het optimum (0 tussenuren). Handig om te laten zien wat de tijdslimiet doet.
+
+## Tests
 
 ```bash
 pytest
 ```
+
+De volledige testsuite duurt ongeveer anderhalve minuut, omdat een deel van de tests de solver op de voorbeelddata draait.
+
+## Bekende beperkingen
+
+- Een lesuur is altijd één uur; er zijn geen lessen van twee uur.
+- Geen keuzevakken over meerdere klassen, geen lokaalcapaciteit en klasgrootte, geen herplannen na ziekte.
+- Geen inloggen en geen serverdatabase: het is één SQLite-bestand voor één gebruiker.
+- Alleen de zachte regel Z1 (tussenuren van klassen) is gebouwd.
+- De uitleg bij een onoplosbaar rooster kan versoepeling van H5, H6 en H7 per leraar of lokaaltype aanwijzen; een oorzaak in H1 tot en met H4 (te veel lessen tegelijk) krijgt alleen een algemene tekst. Bij grote datasets kan die analyse enkele tientallen seconden duren.
+- De gegevens in `src/seed.py` zijn verzonnen voorbeelddata.

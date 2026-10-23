@@ -41,9 +41,326 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 - De omzetting les → lesuren staat voorlopig als hulpfunctie `maak_lesuren` in `tests/conftest.py`; de echte omzetting hoort in `loader.py` (S1.4).
 - `klein_probleem` heeft 1 regulier lokaal en 1 lab (5 regulier- en 3 lablesuren), zodat het ook met H5–H7 oplosbaar blijft. `onmogelijk_probleem` heeft als enige oorzaak dat klas 1A 7 lesuren heeft voor 6 tijdslots.
 
+### S1.3 · SQLite-schema en voorbeelddata (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `data/schema.sql`, `src/db.py`, `src/seed.py`, `src/cli.py`, `tests/test_db_seed.py`
+
+**Testresultaat:**
+
+- `pytest`: 21 geslaagd, 0 overgeslagen
+- `python -m src.cli seed` maakt `data/rooster.db` met 144 lesuren (6 klassen × 24, 10 leraren, 7 lokalen, 30 tijdslots, 2 leraren met onbeschikbaarheid)
+- `--variant onmogelijk`: klas 1A heeft 32 lesuren op 30 tijdslots (152 lesuren in totaal); dit is de enige oorzaak
+- Foute invoer (les met onbekende leraar, ongeldig lokaaltype) geeft een `IntegrityError` (getest)
+- Oplosbaarheidscheck (getest): elke leraar heeft hoogstens tijdslots min onbeschikbaarheid aan uren (meeste: 24 van 28 voor Dubois); regulier 102 van 150 (68%), lab 24 van 30 (80%), gym 18 van 30 (60%), allemaal onder 85%
+
+**Open punten:**
+
+- `data/schema.sql` gebruikt `CREATE TABLE IF NOT EXISTS` (PLAN.md heeft `CREATE TABLE`), zodat `maak_schema` een bestaande database niet laat falen.
+- `seed` wist eerst alle tabellen (`leeg_database`) en maakt daarna de data aan; het schema moet al bestaan (`maak_schema`, in de CLI gedaan).
+- Voor de voorbeelddata is gekozen voor een volle week van 30 tijdslots (geen vrije woensdagnamiddag); `maak_tijdslots` ondersteunt een kortere woensdag al. De open keuzes in PLAN.md zijn nog niet beslist.
+- `.venv` bestond nog niet in deze checkout en is aangemaakt met `pip install -r requirements.txt` (staat in `.gitignore`).
+
+### S1.4 · Loader met validatie (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `src/loader.py`, `tests/test_loader.py`
+
+**Testresultaat:**
+
+- `pytest`: 31 geslaagd, 0 overgeslagen
+- de voorbeelddata laadt (144 lesuren) zonder fouten of waarschuwingen
+- elke controle heeft een eigen test: klas te veel uren, leraar te veel uren, geen lokaal van type, te weinig plaatsen per type, geen tijdslots, geen lessen
+
+**Open punten:**
+
+- `maak_lesuren` staat nu in `src/loader.py`; de kopie in `tests/conftest.py` blijft bestaan zodat de fixtures los van de loader blijven.
+- `valideer` geeft tot nu toe alleen meldingen met ernst `fout`; `waarschuwing` wordt nog niet gebruikt.
+
+### S1.5 · Solver met harde regels H1–H4 (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `src/constraints.py` (H1–H4), `src/solver.py`, `tests/test_solver.py`
+- gewijzigd: `src/cli.py` (opdracht `solve`)
+
+**Testresultaat:**
+
+- `pytest`: 40 geslaagd, 0 overgeslagen
+- oplostijd voor de voorbeelddata (144 lesuren): ongeveer 3,8 s, status `optimaal` (zonder zachte regels is elk geldig rooster optimaal)
+- `klein_probleem` geeft een geldig rooster, `onmogelijk_probleem` geeft `onoplosbaar`; H1–H4 hebben elk een test die de uitkomst met gewone Python natelt
+
+**Open punten:**
+
+- Nog zonder lokaaltype: de CLI toont daarom lessen in een verkeerd lokaal (bijvoorbeeld nederlands in de sporthal). Dat lost S2.1 (H5) op.
+- `solve` gebruikt 8 werkers (`num_workers = 8`).
+- `python -m src.cli solve` heeft de extra optie `--tijdslimiet`.
+
 ## Sprint 2
 
+### S2.1 · Lokaaltype en beschikbaarheid (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `tests/test_h5_h6.py`
+- gewijzigd: `src/constraints.py` (`toegelaten_lokalen`, H6), `src/solver.py` (H5 bij het maken van de variabelen, parameter `uitgeschakeld`)
+
+**Testresultaat:**
+
+- `pytest`: 47 geslaagd, 0 overgeslagen
+- oplostijd voor de voorbeelddata met H1–H6: ongeveer 2,4 s
+- H5 en H6 hebben elk een test die de precieze plaats afdwingt én een test die faalt als je de regel weghaalt (zonder de regel wordt de onoplosbare dataset oplosbaar)
+
+**Open punten:**
+
+- `solve` en `bouw_model` hebben de parameter `uitgeschakeld: frozenset[str]` (bijvoorbeeld `{"H5"}`), alleen bedoeld voor tests.
+
+### S2.2 · Maximum uren per dag (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `tests/test_h7.py`
+- gewijzigd: `src/constraints.py` (H7), `src/solver.py`, `src/loader.py` (nieuwe fout in `valideer`)
+
+**Testresultaat:**
+
+- `pytest`: 52 geslaagd, 0 overgeslagen
+- oplostijd voor de voorbeelddata met H1–H7: ongeveer 4 s
+- H7-test: maximum 1 en 3 lesuren over 3 dagen geeft precies 1 uur per dag; zonder de regel (`uitgeschakeld={"H7"}`) wordt een onoplosbare dataset oplosbaar
+- `valideer` meldt een leraar met meer lesuren per week dan `max_uren_per_dag × dagen`
+
+**Open punten:**
+
+- Geen.
+
+### S2.3 · Onafhankelijke roostercontrole (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `src/checker.py`, `tests/test_checker.py`
+- gewijzigd: `src/cli.py` (opdracht `check`)
+
+**Testresultaat:**
+
+- `pytest`: 64 geslaagd, 0 overgeslagen (ongeveer 28 s, vooral de solver-tests op de voorbeelddata)
+- de checker vindt elke opzettelijk ingebouwde fout: H1 (ontbrekend en dubbel), H2, H3, H4, H5, H6 en H7, elk met een handgemaakt rooster
+- het solverrooster voor `klein_probleem` en voor de voorbeelddata (144 lesuren) geeft 0 schendingen; `python -m src.cli check` meldt "Schendingen van H1-H7: 0"
+- `checker.py` importeert alleen `src.models` (geen OR-Tools, geen `solver.py` of `constraints.py`)
+
+**Open punten:**
+
+- Geen.
+
+### S2.4 · Streamlit: laden en oplossen (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `app.py`, `pages/2_Rooster.py`, `src/service.py`, `src/ui.py`, `tests/test_service.py`
+
+**Testresultaat:**
+
+- `pytest`: 72 geslaagd, 0 overgeslagen
+- `streamlit run app.py --server.headless true` start zonder fouten (health-check 200)
+- de logica buiten Streamlit staat in `src/service.py` en is getest; de pagina's zijn getest met `streamlit.testing.v1.AppTest`: zonder database, met onmogelijk voorbeeld (knop uitgeschakeld, foutmelding), en met voorbeelddata (rooster berekenen geeft status optimaal en 0 schendingen)
+- de browser zelf (klikken in de zijbalk) is niet met de hand bekeken, alleen via AppTest en de health-check
+
+**Open punten:**
+
+- `src/service.py` en `src/ui.py` staan niet in de projectstructuur van PLAN.md; ze houden de pagina's dun en de logica testbaar. `src/ui.py` is de enige module met Streamlit (naast `app.py` en `pages/`).
+- Het pad van de database staat in de zijbalk (`st.session_state["pad"]`, standaard `data/rooster.db`).
+- "Database leegmaken" vraagt bevestiging met een vinkje; de knop is pas actief als het vinkje aan staat.
+
+### S2.5 · Roosterweergave per klas, leraar, lokaal (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `src/views.py`, `tests/test_views.py`
+- gewijzigd: `pages/2_Rooster.py` (tabs "Per klas", "Per leraar", "Per lokaal" met keuzelijst), `tests/conftest.py` (fixture `klein_rooster`), `tests/test_service.py`
+
+**Testresultaat:**
+
+- `pytest`: 80 geslaagd, 0 overgeslagen
+- `rooster_tabel` is getest met `klein_probleem`: juiste vorm (uren × dagen) en juiste inhoud in een paar cellen voor klas, leraar en lokaal
+- de AppTest van de roosterpagina bevestigt voor de voorbeelddata drie tabs, drie keuzelijsten en drie tabellen
+
+**Open punten:**
+
+- Kleuren per vak zijn afgeleid van een hash van de vaknaam (`vak_kleur`), dus vast per vak maar niet handmatig gekozen.
+- De tabellen worden getoond met `st.table` (nodig voor meerregelige cellen met kleur); de opmaak is niet met het oog in de browser gecontroleerd.
+
+**Sprintreview 2 (team):** nog te doen door het team (demo in de browser, velocity noteren).
+
 ## Sprint 3
+
+### S3.1 · Zachte regel: geen tussenuren voor klassen (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `tests/test_z1.py`
+- gewijzigd: `src/constraints.py` (Z1 met volledig gekoppelde hulpvariabelen), `src/solver.py` (doelfunctie, `strafscore` en `straf_per_regel`, parameter `gewichten`), `src/checker.py` (`tel_tussenuren`), `src/service.py`, `pages/2_Rooster.py` (strafscore en tussenuren in de app)
+
+**Testresultaat:**
+
+- `pytest`: 87 geslaagd, 0 overgeslagen
+- **Nulmeting** (Z1 gewicht 0, voorbeelddata): 21 tussenuren in het rooster (het aantal verschilt per run, omdat het rooster dan willekeurig is)
+- **Met Z1** (gewicht 10): 0 tussenuren, status `optimaal`, oplostijd ongeveer 4 s
+- de checker (`tel_tussenuren`) telt hetzelfde aantal als de solver rapporteert: `straf_per_regel["Z1"] == 10 × tussenuren` (getest op de voorbeelddata en op een geval met een onvermijdelijk tussenuur)
+- klein geval met 0 tussenuren in het beste rooster, een geval met een onvermijdelijk tussenuur (strafscore 10) en gewicht 0 dat Z1 uitschakelt zijn getest
+
+**Open punten:**
+
+- `straf_per_regel` bevat gewogen strafpunten per regel (gewicht × aantal tussenuren), geen aantallen. Het aantal tussenuren in de app komt uit de checker.
+- `solve(..., gewichten=None)` gebruikt de standaardgewichten uit `models.py`; S3.2 vervangt dit door een `Instellingen`-object.
+- Z2 tot en met Z4 zijn niet gebouwd (Could).
+
+### S3.2 · Instellingen: tijdslimiet en gewichten (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `config.toml`, `src/config.py`, `tests/test_config.py`
+- gewijzigd: `src/solver.py` (`solve(data, instellingen)`), `src/service.py`, `src/cli.py`, `src/ui.py` (schuifregelaars in de zijbalk), `pages/2_Rooster.py`, bestaande tests (aangepast aan de nieuwe `solve`-aanroep)
+
+**Testresultaat:**
+
+- `pytest`: 93 geslaagd, 0 overgeslagen (ongeveer 52 s)
+- `config.toml` wordt met `tomllib` ingelezen; ontbrekende waarden krijgen de standaardwaarde
+- gewicht 0 voor Z1 schakelt de regel uit (geen strafvariabelen, `straf_per_regel` leeg)
+- een tijdslimiet van 1 seconde wordt gerespecteerd (oplostijd onder 5 s op de voorbeelddata)
+- AppTest: de schuifregelaar voor Z1 verandert het resultaat zichtbaar (gewicht 10: 0 tussenuren; gewicht 0: meer dan 0 tussenuren)
+
+**Open punten:**
+
+- `solve` heeft nu de signatuur `solve(data, instellingen=None, uitgeschakeld=frozenset())`; de oude `tijdslimiet_s`-parameter is vervangen.
+- De CLI gebruikt `config.toml`; `--tijdslimiet` overschrijft alleen de tijdslimiet.
+- De zijbalk toont alleen schuifregelaars voor tijdslimiet en Z1, omdat Z2 tot en met Z4 niet gebouwd zijn.
+- De instellingen worden niet in de database bewaard (zoals in het plan).
+
+### S3.3 · Rooster opslaan en exporteren (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `tests/test_opslaan.py`
+- gewijzigd: `src/db.py` (`bewaar_rooster`, `laad_rooster`), `src/views.py` (`rooster_csv`), `src/service.py` (`bewaar`, `bewaard_rooster`), `pages/2_Rooster.py` (knoppen "Opslaan in database" en "Download CSV", bewaard rooster tonen bij het openen)
+
+**Testresultaat:**
+
+- `pytest`: 98 geslaagd, 0 overgeslagen (ongeveer 78 s)
+- opslaan en weer laden geeft exact dezelfde 144 toewijzingen; opnieuw opslaan vervangt het oude rooster
+- de CSV heeft de kolommen `klas, dag, uur, vak, leraar, lokaal` en 144 rijen
+- AppTest: na "Rooster berekenen" en "Opslaan in database" toont een nieuwe sessie (zoals na herstarten van de app) het bewaarde rooster zonder te rekenen, met 3 tabellen en 0 schendingen
+
+**Open punten:**
+
+- Een bewaard rooster wordt bij het openen met de checker gecontroleerd; als de gegevens daarna zijn aangepast, verschijnen de schendingen dus in de app.
+- Het rooster wordt gewist als de database opnieuw gevuld of leeggemaakt wordt (`leeg_database` wist ook `ingepland`).
+
+### S3.4 · Uitleg bij een onoplosbaar rooster (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `src/uitleg.py`, `tests/test_uitleg.py`
+- gewijzigd: `src/solver.py` (H5 kan per lokaaltype uit, `uitgeschakeld={"H5:lab"}`), `src/service.py` (`Berekening.uitleg`), `pages/2_Rooster.py` (uitleg onder de foutmelding), `tests/test_service.py`
+
+**Testresultaat:**
+
+- `pytest`: 105 geslaagd, 0 overgeslagen (ongeveer 79 s)
+- drie opzettelijk onmogelijke datasets, elk zonder fouten door `valideer` en toch `onoplosbaar`, geven elk de juiste oorzaak:
+    - twee leraren die alleen op uur 1 kunnen: H6, "Zonder de onbeschikbaarheid van … lukt het wel", met het tijdslot "maandag uur 2" dat uit de analyse blijkt
+    - twee klassen met een gewoon lokaal en een lab: H5 voor beide lokaaltypes samen (met alleen lab versoepeld botsen de gewone lessen op het ene gewone lokaal)
+    - een leraar met maximum 1 uur per dag die door een beschikbaarheidsbeperking twee uur op één dag moet geven: H7
+- elke gevonden set is aantoonbaar minimaal: de set lost het probleem op en zonder één van de versoepelingen lukt het niet meer
+- de pagina crasht niet op een onmogelijk probleem (AppTest met een database die door `valideer` komt maar onoplosbaar is)
+
+**Open punten:**
+
+- Gekozen is het "eenvoudiger alternatief" uit het plan (opnieuw oplossen met regels versoepeld, met een deletiefilter voor een minimale set), niet CP-SAT-assumpties. Versoepelbaar zijn H6 en H7 per leraar en H5 per lokaaltype.
+- Oorzaken in H1–H4 (te veel lessen tegelijk voor klas, leraar of lokaal) worden niet verder uitgesplitst; dan komt een algemene tekst.
+- Elke analyse-oplossing krijgt maximaal 10 s; bij een grote dataset kan de uitleg dus enkele tientallen seconden duren. Dit is niet op een grote onoplosbare dataset gemeten.
+- Een tijdslot wordt alleen genoemd als de analyse bij één enkele oorzaak per tijdslot laat zien dat het oplost.
+- Het deletiefilter geeft één minimale set; bij meerdere gelijkwaardige oorzaken (bijvoorbeeld twee leraren die allebei kunnen helpen) wordt er één genoemd.
+
+### S3.5 · Beheerpagina voor gegevens (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `pages/1_Gegevens.py`, `src/beheer.py`, `tests/test_beheer.py`
+- gewijzigd: `src/db.py` (`sla_tabel_op`, `lees_tabel`, `maak_tijdslots_opnieuw`, `OpslaanFout`)
+
+**Testresultaat:**
+
+- `pytest`: 119 geslaagd, 0 overgeslagen (ongeveer 82 s)
+- opslaan werkt met een upsert (`INSERT ... ON CONFLICT DO UPDATE`) voor nieuwe en gewijzigde rijen en `DELETE` voor alleen de echt verwijderde rijen; de hele tabel wordt nooit gewist
+- getest: geldige wijziging; les met onbekende leraar geweigerd met een Nederlandse melding en database ongewijzigd; rollback na een fout (een geldige rij naast een ongeldige wordt niet half opgeslagen); een leraar wijzigen laat diens onbeschikbaarheid staan; een leraar met lessen verwijderen mislukt zonder gevolgen; lege sleutel en dubbele rij geweigerd; onbekende tabelnamen geweigerd
+- tijdslots opnieuw aanmaken wist de onbeschikbaarheid en het bewaarde rooster (eerst `ingepland` leeggemaakt) en laat de lessen staan
+- vanuit een lege database zijn tijdslots, leraren, lokalen, onbeschikbaarheid en lessen ingevuld via dezelfde functies als de pagina, waarna `valideer` en `solve` een geldig rooster geven zonder schendingen
+- AppTest: de beheerpagina start zonder fouten met een lege database en toont de waarschuwing (en een uitgeschakelde knop tot bevestiging) bij bestaande tijdslots
+
+**Open punten:**
+
+- `st.data_editor` zelf (typen en klikken in de tabel) is niet geautomatiseerd getest, omdat AppTest dat niet ondersteunt; de logica erachter staat in `src/beheer.py` en is getest. Controleer de pagina één keer met de hand in de browser.
+- Een id van een bestaande rij aanpassen telt als verwijderen en nieuw aanmaken; bij een leraar met lessen of onbeschikbaarheid wordt dat geweigerd of leidt het tot verlies van de onbeschikbaarheid van de oude id. Pas liever de naam aan dan het id.
+- In de tabel Onbeschikbaar kiest de gebruiker dag en uur in plaats van een tijdslot-id.
+- Een gevulde `ingepland`-tabel wordt niet automatisch gewist bij het wijzigen van lessen; een bewaard rooster wordt wel bij het openen opnieuw gecontroleerd.
+
+### S3.6 · Documentatie en demo (23 oktober 2026)
+
+**Bestanden:**
+
+- gewijzigd: `README.md` (installatie, opstarten, de twee pagina's, regels H1–H7 en Z1, resultaat op de voorbeelddata, beperkingen)
+- nieuw: `docs/DEMO.md` (stappenplan van 5 minuten, met terugvaloptie in de terminal)
+
+**Testresultaat:**
+
+- `pytest`: 119 geslaagd, 0 overgeslagen
+- voorbeelddata: oplostijd ongeveer 4,5 tot 5,3 s, status `optimaal`, strafscore 0, 0 tussenuren, 0 schendingen (drie metingen; staat ook in de README)
+
+**Eindcontrole (Definition of Done):**
+
+- [x] `pytest` slaagt op een schone installatie: nieuwe virtuele omgeving, alleen `pip install -r requirements.txt`, 119 geslaagd in 93 s
+- [x] de voorbeelddata geeft binnen 30 seconden een geldig rooster: ongeveer 5 s
+- [x] de checker vindt 0 schendingen van H1–H7 in dat rooster (`python -m src.cli check`, en getest)
+- [x] een onmogelijke dataset geeft een duidelijke melding in plaats van een crash: de onmogelijke variant geeft "Klas 1A heeft 32 lesuren, maar er zijn maar 30 tijdslots." met uitgeschakelde knop; een dataset die door `valideer` komt maar onoplosbaar is, geeft een uitleg (S3.4, getest met AppTest)
+- [x] vanuit een lege database alles invullen en een rooster maken: getest via dezelfde functies als de pagina Gegevens (S3.5)
+- [x] `streamlit run app.py` start met alleen de README-stappen (health-check 200, de pagina's draaien in AppTest)
+- [~] de demo uit `docs/DEMO.md`: de stappen zijn doorlopen via de CLI (seed, check, onmogelijke variant) en via AppTest (berekenen, weergaven, gewicht 0, opslaan, onmogelijk voorbeeld). **Niet met de hand in de browser doorlopen.**
+
+**Open punten:**
+
+- Het team moet de demo één keer met de hand in de browser doorlopen, vooral de pagina Gegevens (de tabeleditor is niet geautomatiseerd getest) en het uiterlijk van de roostertabellen.
+- Sprintreview 3 (eindpresentatie en retrospective) en de "Open keuzes voor het team" onderaan `docs/PLAN.md` zijn nog aan het team.
+- Een teamlid moet elke stap nog reviewen (Definition of Done per sessie).
+
+### Extra: grote voorbeeldvariant (23 oktober 2026)
+
+Op verzoek van het team, buiten de stappen van PLAN.md.
+
+**Bestanden:** gewijzigd: `src/seed.py` (variant `groot`), `src/ui.py` (knop "Groot voorbeeld laden (traag)"), `tests/test_db_seed.py`, `README.md`.
+
+**Testresultaat:** `pytest`: 121 geslaagd, 0 overgeslagen.
+
+**Gemeten op de grote variant** (16 klassen, 28 leraren, 16 lokalen, 40 tijdslots, 512 lesuren; gewone lokalen 84% bezet, labs 80%, gym 60%):
+
+- limiet 30 s: status `geldig` na 30,6 s, 65 tussenuren (strafscore 650), 0 schendingen
+- limiet 90 s: status `optimaal` na 55,8 s, 0 tussenuren
+
+**Open punten:**
+
+- De grote variant staat niet in de tests als oplostest (die duurt te lang); alleen de aantallen, de bezetting en de validatie zijn getest.
+- Rekenen op deze variant blokkeert de pagina Rooster tot de solver klaar is.
+
+### Fix: crash bij een verouderd rooster (23 oktober 2026)
+
+Gevonden bij het doorklikken door het team: `KeyError` in `rooster_csv` op de pagina Rooster.
+
+**Oorzaak:** de pagina bewaarde het berekende rooster in `st.session_state` en toonde het ook als de database intussen veranderd was (bijvoorbeeld via een ander tabblad of een andere databank in de zijbalk). Verwijst dat oude rooster naar een tijdslot dat niet meer bestaat, dan crasht de weergave.
+
+**Oplossing:** `Berekening` onthoudt nu op welke `ProbleemData` het rooster berekend is (`service.is_actueel`). Klopt dat niet meer met de database, dan gooit de pagina het resultaat weg en meldt ze "De gegevens zijn veranderd sinds de laatste berekening. Bereken het rooster opnieuw."
+
+**Bestanden:** `src/service.py`, `pages/2_Rooster.py`, `tests/test_service.py` (regressietest die de crash eerst reproduceerde, en een test voor `is_actueel`).
+
+**Testresultaat:** `pytest`: 123 geslaagd, 0 overgeslagen.
 
 ## Geblokkeerd
 
