@@ -1,18 +1,19 @@
 # Schoolrooster-solver: werkafspraken
 
-## Eén sessie, één stap
-- Elke sessie voert precies één stap uit docs/PLAN.md uit (S1.1, S1.2, ...).
-- Lees bij de start: dit bestand, je eigen stap in docs/PLAN.md en docs/STATUS.md.
-- Controleer eerst dat de vorige stap klaar is (pytest slaagt, staat in STATUS.md). Zo niet: meld het en stop. Bij S1.1 vervalt deze controle.
-- Begin nooit aan een volgende stap, ook niet als er tijd over is.
-- Volg de stap letterlijk: doe wat onder "Doen" staat, niets uit "Niet doen".
+## Alle stappen in één keer
+- Een sessie mag meerdere of alle stappen uit docs/PLAN.md afwerken (S1.1, S1.2, ...), strikt in de volgorde van het sessieoverzicht.
+- Lees bij de start: dit bestand, docs/PLAN.md en docs/STATUS.md. Begin bij de eerste stap die nog niet op "Klaar" staat.
+- Controleer vóór elke stap dat de vorige klaar is (pytest slaagt, staat in STATUS.md). Zo niet: meld het en stop.
+- Werk stap voor stap: rond elke stap volledig af (zie "Afsluiten") voordat je aan de volgende begint.
+- Volg elke stap letterlijk: doe wat onder "Doen" staat, niets uit "Niet doen".
+- Stop na de laatste stap, of eerder als een stap geblokkeerd is of een teamkeuze nodig heeft.
 
-## Afsluiten
+## Afsluiten (na elke stap)
 1. Draai pytest en de controles uit "Klaar als".
 2. Voeg een blok toe aan docs/STATUS.md: stap, datum, bestanden, testresultaat, open punten.
 3. Zet de status van de stap in het sessieoverzicht van docs/PLAN.md op "Klaar". Verander verder niets aan PLAN.md.
-4. Eén commit met als boodschap: "<stap>: <korte omschrijving>".
-5. Meld kort wat klaar is en wat de volgende stap is. Stop dan.
+4. Eén commit per stap met als boodschap: "<stap>: <korte omschrijving>".
+5. Ga door naar de volgende stap. Na de laatste stap: meld kort wat klaar is en wat open staat.
 
 ## Als iets niet lukt
 - Commit niets dat tests breekt.
