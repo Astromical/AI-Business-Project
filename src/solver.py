@@ -16,30 +16,42 @@ STATUS_VERTALING: dict[int, Status] = {
 }
 
 
-def maak_variabelen(model: cp_model.CpModel, data: ProbleemData) -> constraints.Variabelen:
-    """Maak x[l, s, r] voor elk lesuur, tijdslot en lokaal."""
-    return {
-        (l, slot.id, lokaal.id): model.NewBoolVar(f"x_{l}_{slot.id}_{lokaal.id}")
-        for l in range(len(data.lesuren))
-        for slot in data.tijdslots
-        for lokaal in data.lokalen
-    }
+def maak_variabelen(
+    model: cp_model.CpModel, data: ProbleemData, uitgeschakeld: frozenset[str] = frozenset()
+) -> constraints.Variabelen:
+    """Maak x[l, s, r]; met H5 alleen voor lokalen van het gevraagde type."""
+    alle_lokalen = tuple(lokaal.id for lokaal in data.lokalen)
+    x: constraints.Variabelen = {}
+    for l, lesuur in enumerate(data.lesuren):
+        lokalen = alle_lokalen if "H5" in uitgeschakeld else constraints.toegelaten_lokalen(lesuur, data)
+        for slot in data.tijdslots:
+            for r in lokalen:
+                x[l, slot.id, r] = model.NewBoolVar(f"x_{l}_{slot.id}_{r}")
+    return x
 
 
-def bouw_model(data: ProbleemData) -> tuple[cp_model.CpModel, constraints.Variabelen]:
-    """Bouw het CP-SAT-model met alle regels."""
+def bouw_model(
+    data: ProbleemData, uitgeschakeld: frozenset[str] = frozenset()
+) -> tuple[cp_model.CpModel, constraints.Variabelen]:
+    """Bouw het CP-SAT-model; 'uitgeschakeld' zet regels uit (bijvoorbeeld {"H6"}) voor tests."""
     model = cp_model.CpModel()
-    x = maak_variabelen(model, data)
+    x = maak_variabelen(model, data, uitgeschakeld)
     constraints.h1_elk_lesuur_een_keer(model, x, data)
     constraints.h2_lokaal_een_les(model, x, data)
     constraints.h3_leraar_een_les(model, x, data)
     constraints.h4_klas_een_les(model, x, data)
+    if "H6" not in uitgeschakeld:
+        constraints.h6_onbeschikbaarheid(model, x, data)
     return model, x
 
 
-def solve(data: ProbleemData, tijdslimiet_s: float = 30) -> Resultaat:
+def solve(
+    data: ProbleemData,
+    tijdslimiet_s: float = 30,
+    uitgeschakeld: frozenset[str] = frozenset(),
+) -> Resultaat:
     """Los het rooster op en geef status, toewijzingen en oplostijd terug."""
-    model, x = bouw_model(data)
+    model, x = bouw_model(data, uitgeschakeld)
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = tijdslimiet_s
     solver.parameters.num_workers = 8

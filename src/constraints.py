@@ -11,7 +11,7 @@ from typing import Callable, Hashable
 
 from ortools.sat.python import cp_model
 
-from src.models import ProbleemData
+from src.models import Lesuur, ProbleemData
 
 Variabelen = dict[tuple[int, int, str], cp_model.IntVar]
 
@@ -34,6 +34,19 @@ def h1_elk_lesuur_een_keer(model: cp_model.CpModel, x: Variabelen, data: Problee
             model.AddExactlyOne(per_lesuur[l])
         else:  # een lesuur zonder enige plaats kan niet ingepland worden
             model.AddBoolOr([])
+
+
+def toegelaten_lokalen(lesuur: Lesuur, data: ProbleemData) -> tuple[str, ...]:
+    """H5: de ids van de lokalen met het type dat het lesuur vraagt."""
+    return tuple(lokaal.id for lokaal in data.lokalen if lokaal.type == lesuur.lokaaltype)
+
+
+def h6_onbeschikbaarheid(model: cp_model.CpModel, x: Variabelen, data: ProbleemData) -> None:
+    """H6: een leraar staat niet ingepland op een onbeschikbaar tijdslot."""
+    onbeschikbaar = {leraar.id: leraar.onbeschikbaar for leraar in data.leraren}
+    for (l, s, r), var in x.items():
+        if s in onbeschikbaar.get(data.lesuren[l].leraar_id, ()):
+            model.Add(var == 0)
 
 
 def h2_lokaal_een_les(model: cp_model.CpModel, x: Variabelen, data: ProbleemData) -> None:

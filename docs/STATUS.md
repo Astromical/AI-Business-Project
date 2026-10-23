@@ -100,6 +100,23 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 
 ## Sprint 2
 
+### S2.1 · Lokaaltype en beschikbaarheid (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `tests/test_h5_h6.py`
+- gewijzigd: `src/constraints.py` (`toegelaten_lokalen`, H6), `src/solver.py` (H5 bij het maken van de variabelen, parameter `uitgeschakeld`)
+
+**Testresultaat:**
+
+- `pytest`: 47 geslaagd, 0 overgeslagen
+- oplostijd voor de voorbeelddata met H1–H6: ongeveer 2,4 s
+- H5 en H6 hebben elk een test die de precieze plaats afdwingt én een test die faalt als je de regel weghaalt (zonder de regel wordt de onoplosbare dataset oplosbaar)
+
+**Open punten:**
+
+- `solve` en `bouw_model` hebben de parameter `uitgeschakeld: frozenset[str]` (bijvoorbeeld `{"H5"}`), alleen bedoeld voor tests.
+
 ## Sprint 3
 
 ## Geblokkeerd
