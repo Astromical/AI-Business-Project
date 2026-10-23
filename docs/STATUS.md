@@ -194,6 +194,27 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 
 ## Sprint 3
 
+### S3.1 · Zachte regel: geen tussenuren voor klassen (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `tests/test_z1.py`
+- gewijzigd: `src/constraints.py` (Z1 met volledig gekoppelde hulpvariabelen), `src/solver.py` (doelfunctie, `strafscore` en `straf_per_regel`, parameter `gewichten`), `src/checker.py` (`tel_tussenuren`), `src/service.py`, `pages/2_Rooster.py` (strafscore en tussenuren in de app)
+
+**Testresultaat:**
+
+- `pytest`: 87 geslaagd, 0 overgeslagen
+- **Nulmeting** (Z1 gewicht 0, voorbeelddata): 21 tussenuren in het rooster (het aantal verschilt per run, omdat het rooster dan willekeurig is)
+- **Met Z1** (gewicht 10): 0 tussenuren, status `optimaal`, oplostijd ongeveer 4 s
+- de checker (`tel_tussenuren`) telt hetzelfde aantal als de solver rapporteert: `straf_per_regel["Z1"] == 10 × tussenuren` (getest op de voorbeelddata en op een geval met een onvermijdelijk tussenuur)
+- klein geval met 0 tussenuren in het beste rooster, een geval met een onvermijdelijk tussenuur (strafscore 10) en gewicht 0 dat Z1 uitschakelt zijn getest
+
+**Open punten:**
+
+- `straf_per_regel` bevat gewogen strafpunten per regel (gewicht × aantal tussenuren), geen aantallen. Het aantal tussenuren in de app komt uit de checker.
+- `solve(..., gewichten=None)` gebruikt de standaardgewichten uit `models.py`; S3.2 vervangt dit door een `Instellingen`-object.
+- Z2 tot en met Z4 zijn niet gebouwd (Could).
+
 ## Geblokkeerd
 
 Niets.

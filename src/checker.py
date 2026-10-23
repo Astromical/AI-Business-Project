@@ -114,3 +114,22 @@ def _h7(data: ProbleemData, toewijzingen: tuple[Toewijzing, ...]) -> list[Schend
             )
             schendingen.append(Schending("H7", tuple(lesuren), tekst))
     return schendingen
+
+
+def tel_tussenuren(data: ProbleemData, toewijzingen: tuple[Toewijzing, ...]) -> dict[str, int]:
+    """Tel per klas de tussenuren: vrije uren met eerder en later die dag nog een les."""
+    bezet: dict[tuple[str, str], set[int]] = defaultdict(set)
+    for t in toewijzingen:
+        slot = data.tijdslot_per_id.get(t.tijdslot_id)
+        if slot is not None:
+            bezet[t.lesuur.klas, slot.dag].add(slot.uur)
+    uren_per_dag: dict[str, list[int]] = defaultdict(list)
+    for slot in data.tijdslots:
+        uren_per_dag[slot.dag].append(slot.uur)
+    aantal = {klas: 0 for klas in data.klassen}
+    for (klas, dag), uren in bezet.items():
+        eerste, laatste = min(uren), max(uren)
+        aantal[klas] += sum(
+            1 for uur in uren_per_dag[dag] if eerste < uur < laatste and uur not in uren
+        )
+    return aantal

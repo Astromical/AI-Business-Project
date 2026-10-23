@@ -6,7 +6,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
-from src.checker import controleer
+from src.checker import controleer, tel_tussenuren
 from src.db import leeg_database, maak_schema, verbind
 from src.loader import laad_probleem, valideer
 from src.models import Melding, ProbleemData, Resultaat, Schending
@@ -20,6 +20,7 @@ class Berekening:
 
     resultaat: Resultaat
     schendingen: tuple[Schending, ...]
+    tussenuren: int = 0
 
 
 def open_database(pad: str | Path) -> sqlite3.Connection:
@@ -78,4 +79,5 @@ def bereken(data: ProbleemData, tijdslimiet_s: float = 30) -> Berekening:
     """Los het rooster op en controleer het onafhankelijk."""
     resultaat = solve(data, tijdslimiet_s)
     schendingen = tuple(controleer(data, resultaat.toewijzingen)) if resultaat.toewijzingen else ()
-    return Berekening(resultaat, schendingen)
+    tussenuren = sum(tel_tussenuren(data, resultaat.toewijzingen).values())
+    return Berekening(resultaat, schendingen, tussenuren)

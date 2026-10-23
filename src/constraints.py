@@ -77,3 +77,58 @@ def h4_klas_een_les(model: cp_model.CpModel, x: Variabelen, data: ProbleemData) 
     klas = [uur.klas for uur in data.lesuren]
     for vars_ in _groepeer(x, lambda l, s, r: (klas[l], s)).values():
         model.AddAtMostOne(vars_)
+
+
+def _reif_of(model: cp_model.CpModel, literals: list[cp_model.IntVar]) -> cp_model.IntVar:
+    """Een variabele die 1 is precies dan als minstens één literal 1 is."""
+    var = model.NewBoolVar("of")
+    model.AddBoolOr(literals).OnlyEnforceIf(var)
+    model.AddBoolAnd([lit.Not() for lit in literals]).OnlyEnforceIf(var.Not())
+    return var
+
+
+def z1_tussenuren_klassen(
+    model: cp_model.CpModel, x: Variabelen, data: ProbleemData
+) -> list[cp_model.IntVar]:
+    """Z1: geef een strafvariabele per tussenuur van een klas.
+
+    Een tussenuur is een vrij uur met eerder en later die dag nog een les. Alle
+    hulpvariabelen zijn in beide richtingen gekoppeld, dus een strafvariabele is
+    precies dan 1 als er echt een tussenuur is.
+    """
+    klas = [uur.klas for uur in data.lesuren]
+    per_klas_slot = _groepeer(x, lambda l, s, r: (klas[l], s))
+    straf: list[cp_model.IntVar] = []
+    for k in data.klassen:
+        for dag in data.dagen:
+            slots = sorted((s for s in data.tijdslots if s.dag == dag), key=lambda s: s.uur)
+            bezet = []
+            for slot in slots:
+                b = model.NewBoolVar(f"bezet_{k}_{slot.id}")
+                model.Add(sum(per_klas_slot.get((k, slot.id), [])) == b)
+                bezet.append(b)
+            straf += _tussenuren_van_dag(model, bezet)
+    return straf
+
+
+def _tussenuren_van_dag(
+    model: cp_model.CpModel, bezet: list[cp_model.IntVar]
+) -> list[cp_model.IntVar]:
+    """Strafvariabelen voor de binnenste uren van één dag (eerste en laatste kunnen geen gat zijn)."""
+    n = len(bezet)
+    if n < 3:
+        return []
+    eerder = [None, bezet[0]]  # eerder[i]: er is een les op een uur voor uur i
+    for i in range(1, n - 2):
+        eerder.append(_reif_of(model, [eerder[i], bezet[i]]))
+    later = [None] * n  # later[i]: er is een les op een uur na uur i
+    later[n - 2] = bezet[n - 1]
+    for i in range(n - 3, 0, -1):
+        later[i] = _reif_of(model, [later[i + 1], bezet[i + 1]])
+    straf = []
+    for i in range(1, n - 1):
+        t = model.NewBoolVar(f"tussen_{i}")
+        model.AddBoolAnd([bezet[i].Not(), eerder[i], later[i]]).OnlyEnforceIf(t)
+        model.AddBoolOr([bezet[i], eerder[i].Not(), later[i].Not()]).OnlyEnforceIf(t.Not())
+        straf.append(t)
+    return straf

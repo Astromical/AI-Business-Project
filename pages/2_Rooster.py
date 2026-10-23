@@ -36,10 +36,12 @@ if st.button("Rooster berekenen", disabled=service.heeft_fouten(meldingen)):
 berekening = st.session_state.get("berekening")
 if berekening is not None:
     resultaat = berekening.resultaat
-    links, midden, rechts = st.columns(3)
-    links.metric("Status", resultaat.status)
-    midden.metric("Oplostijd (s)", f"{resultaat.oplostijd_s:.1f}")
-    rechts.metric("Schendingen", len(berekening.schendingen))
+    kolommen = st.columns(5)
+    kolommen[0].metric("Status", resultaat.status)
+    kolommen[1].metric("Oplostijd (s)", f"{resultaat.oplostijd_s:.1f}")
+    kolommen[2].metric("Schendingen", len(berekening.schendingen))
+    kolommen[3].metric("Strafscore", resultaat.strafscore)
+    kolommen[4].metric("Tussenuren klassen", berekening.tussenuren)
     for schending in berekening.schendingen:
         st.error(f"{schending.regel}: {schending.tekst}")
     if resultaat.status == "onoplosbaar":

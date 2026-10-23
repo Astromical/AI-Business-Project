@@ -5,7 +5,7 @@ from __future__ import annotations
 from ortools.sat.python import cp_model
 
 from src import constraints
-from src.models import ProbleemData, Resultaat, Status, Toewijzing
+from src.models import STANDAARD_GEWICHTEN, ProbleemData, Resultaat, Status, Toewijzing
 
 STATUS_VERTALING: dict[int, Status] = {
     cp_model.OPTIMAL: "optimaal",
@@ -31,9 +31,15 @@ def maak_variabelen(
 
 
 def bouw_model(
-    data: ProbleemData, uitgeschakeld: frozenset[str] = frozenset()
-) -> tuple[cp_model.CpModel, constraints.Variabelen]:
-    """Bouw het CP-SAT-model; 'uitgeschakeld' zet regels uit (bijvoorbeeld {"H6"}) voor tests."""
+    data: ProbleemData,
+    uitgeschakeld: frozenset[str] = frozenset(),
+    gewichten: dict[str, int] | None = None,
+) -> tuple[cp_model.CpModel, constraints.Variabelen, dict[str, cp_model.LinearExpr]]:
+    """Bouw het CP-SAT-model.
+
+    'uitgeschakeld' zet harde regels uit (bijvoorbeeld {"H6"}) voor tests. Zachte
+    regels met gewicht 0 worden niet gebouwd. Geeft ook de strafsom per zachte regel.
+    """
     model = cp_model.CpModel()
     x = maak_variabelen(model, data, uitgeschakeld)
     constraints.h1_elk_lesuur_een_keer(model, x, data)
@@ -44,16 +50,26 @@ def bouw_model(
         constraints.h6_onbeschikbaarheid(model, x, data)
     if "H7" not in uitgeschakeld:
         constraints.h7_max_uren_per_dag(model, x, data)
-    return model, x
+    gewichten = STANDAARD_GEWICHTEN if gewichten is None else gewichten
+    straffen: dict[str, cp_model.LinearExpr] = {}
+    if gewichten.get("Z1", 0) > 0:
+        straffen["Z1"] = sum(constraints.z1_tussenuren_klassen(model, x, data))
+    model.Minimize(sum(gewichten[regel] * som for regel, som in straffen.items()))
+    return model, x, straffen
 
 
 def solve(
     data: ProbleemData,
     tijdslimiet_s: float = 30,
     uitgeschakeld: frozenset[str] = frozenset(),
+    gewichten: dict[str, int] | None = None,
 ) -> Resultaat:
-    """Los het rooster op en geef status, toewijzingen en oplostijd terug."""
-    model, x = bouw_model(data, uitgeschakeld)
+    """Los het rooster op en geef status, toewijzingen, oplostijd en strafpunten terug.
+
+    Zonder 'gewichten' gelden de standaardgewichten (Z1 = 10).
+    """
+    gewichten = STANDAARD_GEWICHTEN if gewichten is None else gewichten
+    model, x, straffen = bouw_model(data, uitgeschakeld, gewichten)
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = tijdslimiet_s
     solver.parameters.num_workers = 8
@@ -66,4 +82,11 @@ def solve(
             for (l, s, r), var in x.items()
             if solver.Value(var)
         )
-    return Resultaat(status, toewijzingen, solver.WallTime())
+    straf_per_regel: dict[str, int] = {}
+    if toewijzingen:
+        straf_per_regel = {
+            regel: gewichten[regel] * solver.Value(som) for regel, som in straffen.items()
+        }
+    return Resultaat(
+        status, toewijzingen, solver.WallTime(), sum(straf_per_regel.values()), straf_per_regel
+    )
