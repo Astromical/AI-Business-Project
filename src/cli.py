@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from src.checker import controleer
 from src.db import maak_schema, verbind
 from src.loader import laad_probleem, valideer
 from src.models import ProbleemData, Toewijzing
@@ -75,6 +76,22 @@ def _solve(pad: str, tijdslimiet_s: float) -> None:
         print(rooster_per_klas_tekst(data, resultaat.toewijzingen))
 
 
+def _check(pad: str, tijdslimiet_s: float) -> None:
+    """Los op en controleer het rooster onafhankelijk van de solver."""
+    data = _laad(pad)
+    if data is None:
+        return
+    resultaat = solve(data, tijdslimiet_s)
+    print(f"Status: {resultaat.status} ({resultaat.oplostijd_s:.1f} s)")
+    if not resultaat.toewijzingen:
+        print("Geen rooster om te controleren.")
+        return
+    schendingen = controleer(data, resultaat.toewijzingen)
+    print(f"Schendingen van H1-H7: {len(schendingen)}")
+    for schending in schendingen:
+        print(f"  {schending.regel}: {schending.tekst}")
+
+
 def main(argv: list[str] | None = None) -> None:
     """Verwerk de opdrachtregel."""
     parser = argparse.ArgumentParser(prog="python -m src.cli")
@@ -85,11 +102,16 @@ def main(argv: list[str] | None = None) -> None:
     p_solve = sub.add_parser("solve", help="los het rooster op")
     p_solve.add_argument("--pad", default=STANDAARD_PAD)
     p_solve.add_argument("--tijdslimiet", type=float, default=30)
+    p_check = sub.add_parser("check", help="los op en controleer het rooster")
+    p_check.add_argument("--pad", default=STANDAARD_PAD)
+    p_check.add_argument("--tijdslimiet", type=float, default=30)
     args = parser.parse_args(argv)
     if args.opdracht == "seed":
         _seed(args.pad, args.variant)
     elif args.opdracht == "solve":
         _solve(args.pad, args.tijdslimiet)
+    elif args.opdracht == "check":
+        _check(args.pad, args.tijdslimiet)
 
 
 if __name__ == "__main__":

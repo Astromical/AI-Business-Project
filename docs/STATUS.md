@@ -135,6 +135,24 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 
 - Geen.
 
+### S2.3 · Onafhankelijke roostercontrole (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `src/checker.py`, `tests/test_checker.py`
+- gewijzigd: `src/cli.py` (opdracht `check`)
+
+**Testresultaat:**
+
+- `pytest`: 64 geslaagd, 0 overgeslagen (ongeveer 28 s, vooral de solver-tests op de voorbeelddata)
+- de checker vindt elke opzettelijk ingebouwde fout: H1 (ontbrekend en dubbel), H2, H3, H4, H5, H6 en H7, elk met een handgemaakt rooster
+- het solverrooster voor `klein_probleem` en voor de voorbeelddata (144 lesuren) geeft 0 schendingen; `python -m src.cli check` meldt "Schendingen van H1-H7: 0"
+- `checker.py` importeert alleen `src.models` (geen OR-Tools, geen `solver.py` of `constraints.py`)
+
+**Open punten:**
+
+- Geen.
+
 ## Sprint 3
 
 ## Geblokkeerd
