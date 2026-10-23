@@ -1,0 +1,47 @@
+"""Rooster berekenen en bekijken."""
+
+from pathlib import Path
+
+import streamlit as st
+
+from src import service
+from src.ui import zijbalk
+
+st.set_page_config(page_title="Rooster", layout="wide")
+pad = zijbalk()
+
+st.title("Rooster")
+
+if not Path(pad).exists():
+    st.info("Er is nog geen database. Laad de voorbeelddata in de zijbalk.")
+    st.stop()
+
+data, meldingen = service.laad(pad)
+
+kolommen = st.columns(5)
+for kolom, (naam, aantal) in zip(kolommen, service.aantallen(data).items()):
+    kolom.metric(naam, aantal)
+
+for melding in meldingen:
+    if melding.ernst == "fout":
+        st.error(melding.tekst)
+    else:
+        st.warning(melding.tekst)
+
+if st.button("Rooster berekenen", disabled=service.heeft_fouten(meldingen)):
+    with st.spinner("Het rooster wordt berekend..."):
+        st.session_state["berekening"] = service.bereken(data)
+
+berekening = st.session_state.get("berekening")
+if berekening is not None:
+    resultaat = berekening.resultaat
+    links, midden, rechts = st.columns(3)
+    links.metric("Status", resultaat.status)
+    midden.metric("Oplostijd (s)", f"{resultaat.oplostijd_s:.1f}")
+    rechts.metric("Schendingen", len(berekening.schendingen))
+    for schending in berekening.schendingen:
+        st.error(f"{schending.regel}: {schending.tekst}")
+    if resultaat.status == "onoplosbaar":
+        st.error("Er bestaat geen rooster dat aan alle harde regels voldoet.")
+    elif resultaat.status == "geen_oplossing_binnen_tijd":
+        st.warning("Er is binnen de tijdslimiet geen rooster gevonden.")

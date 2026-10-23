@@ -153,6 +153,25 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 
 - Geen.
 
+### S2.4 · Streamlit: laden en oplossen (23 oktober 2026)
+
+**Bestanden:**
+
+- nieuw: `app.py`, `pages/2_Rooster.py`, `src/service.py`, `src/ui.py`, `tests/test_service.py`
+
+**Testresultaat:**
+
+- `pytest`: 72 geslaagd, 0 overgeslagen
+- `streamlit run app.py --server.headless true` start zonder fouten (health-check 200)
+- de logica buiten Streamlit staat in `src/service.py` en is getest; de pagina's zijn getest met `streamlit.testing.v1.AppTest`: zonder database, met onmogelijk voorbeeld (knop uitgeschakeld, foutmelding), en met voorbeelddata (rooster berekenen geeft status optimaal en 0 schendingen)
+- de browser zelf (klikken in de zijbalk) is niet met de hand bekeken, alleen via AppTest en de health-check
+
+**Open punten:**
+
+- `src/service.py` en `src/ui.py` staan niet in de projectstructuur van PLAN.md; ze houden de pagina's dun en de logica testbaar. `src/ui.py` is de enige module met Streamlit (naast `app.py` en `pages/`).
+- Het pad van de database staat in de zijbalk (`st.session_state["pad"]`, standaard `data/rooster.db`).
+- "Database leegmaken" vraagt bevestiging met een vinkje; de knop is pas actief als het vinkje aan staat.
+
 ## Sprint 3
 
 ## Geblokkeerd
