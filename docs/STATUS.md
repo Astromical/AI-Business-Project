@@ -485,6 +485,45 @@ Teamkeuzes (30 oktober 2026): zware vakken voor Z4 = alleen wiskunde; standaardg
 - Op de grote variant zijn er na 30 s verbeteren nog veel strafpunten, vooral tussenuren van leraren; meer verbetertijd helpt, maar dat is niet opnieuw gemeten met alle regels aan.
 - Sprintreview 4 en de review per stap door een teamlid zijn aan het team.
 
+## Extra's na sprint 4
+
+### Rollen en inloggen (30 oktober 2026)
+
+Op verzoek van het team, buiten de stappen van PLAN.md. Inloggen staat in PLAN.md nog onder "Buiten scope"; dat moet het team zelf bijwerken.
+
+**Bestanden:**
+
+- nieuw: `src/auth.py`, `pages/3_Mijn_rooster.py`, `pages/4_Gebruikers.py`, `tests/test_rollen.py`
+- gewijzigd: `data/schema.sql` (tabel `gebruiker`), `src/models.py` (`Gebruiker`, `Rol`, `ROLLEN`), `src/db.py`, `src/service.py`, `src/ui.py`, `app.py` (`st.navigation` per rol), `pages/1_Gegevens.py`, `pages/2_Rooster.py`, `README.md`, `docs/DEMO.md`, `tests/conftest.py`, `tests/test_beheer.py`, `tests/test_opslaan.py`, `tests/test_service.py`
+
+**Wat er gebouwd is:** drie rollen (beheerder, roostermaker, leraar) met een vaste rechtentabel in `src/auth.py`. Wachtwoorden met `hashlib.scrypt` uit de standaardbibliotheek, dus geen nieuw pakket. Het eerste account wordt in de app aangemaakt; er staat geen standaardwachtwoord in de code. Elke pagina controleert de rol zelf (`vereis_recht`), en de rol wordt bij elke klik opnieuw uit de database gelezen. Uitloggen wist de hele sessie behalve het databasepad.
+
+**Keuzes:**
+
+- De SQL staat in `db.py`; `auth.py` kent geen database.
+- `app.py` gebruikt ook vóór het inloggen `st.navigation`, anders toont Streamlit de map `pages/` in de zijbalk.
+- De eerste beheerder wordt met één `INSERT ... WHERE NOT EXISTS` aangemaakt, zodat er nooit twee kunnen ontstaan.
+- `leraar_id` staat op `ON DELETE SET NULL`: voorbeelddata opnieuw laden laat het account staan, maar de koppeling valt weg.
+- De pagina Rooster toont bij een lege database nu een uitleg; de oude melding "Er is nog geen database" kon niet meer voorkomen, want de accounts staan in diezelfde database.
+
+**Aangepaste tests:** de paginatests loggen nu eerst in via `log_in_op_pagina`. `test_pagina_zonder_database_toont_uitleg` heet nu `test_pagina_zonder_gegevens_toont_uitleg` en verwacht de nieuwe tekst. `test_startpagina_start` gebruikt een tijdelijke database, zodat de test `data/rooster.db` niet meer aanraakt.
+
+**Testresultaat:**
+
+- `tests/test_rollen.py`: 50 geslaagd. Tien bewust ingebouwde lekken (controle weg, elk wachtwoord goed, andermans rooster en dergelijke) werden elk door minstens één test gevangen.
+- Volledige run: 200 geslaagd, 2 gefaald (daarna kwam er in `tests/test_rollen.py` nog één test bij, die hierboven is meegeteld).
+- De 2 gefaalde tests zijn `test_voorbeelddata_binnen_30_seconden` en `test_voorbeelddata_met_h5_h6_blijft_oplosbaar`: 34 à 38 s tegen een limiet van 30 s. Ze falen op een schone kopie van `main` (a43acc2) op dezelfde manier (36 s), en `solver.py` en `constraints.py` zijn niet gewijzigd. Deze stap is dus niet de oorzaak.
+- Oorzaak van die 2 tests: sinds "Tijdslimiet pas vanaf een geldig rooster" krijgt fase 2 zelf al 30 s, dus `oplostijd_s < 30` lukt alleen als het optimum vroeg gevonden wordt. Op een druk toestel (hier onder meer Docker) gebeurde dat niet: status `geldig`, strafscore 151 à 160, zoeken 6 à 8 s in plaats van ongeveer 3 s. Niet gemeten op een rustig toestel.
+
+**Open punten:**
+
+- Inloggen, de navigatie als beheerder en het account `peeters` zijn door het team in de browser gebruikt. De rest van de rondgang (pagina Gebruikers, inloggen als leraar en roostermaker) is getest met AppTest en nog niet bevestigd in de browser.
+- Beslissing nodig over de 2 tijdtests: de test aanpassen aan de nieuwe tijdslimiet, of de limiet herzien.
+- Streamlit is standaard vanaf het netwerk bereikbaar en wie als eerste een database zonder accounts opent, wordt beheerder. De README beschrijft `--server.address localhost`.
+- Een bewaard rooster is meteen zichtbaar voor leraren; er is geen concept of publicatie.
+- Geen blokkering na foute pogingen, geen HTTPS en geen wachtwoordherstel voor de enige beheerder. Na vernieuwen van de pagina log je opnieuw in.
+- Een gebruiker kan het eigen wachtwoord niet zelf wijzigen; dat doet de beheerder.
+
 ## Geblokkeerd
 
 Niets.

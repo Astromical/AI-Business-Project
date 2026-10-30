@@ -1,24 +1,26 @@
 """Rooster berekenen en bekijken."""
 
-from pathlib import Path
-
 import streamlit as st
 
 from src import service
-from src.ui import ZACHTE_REGEL_NAMEN, instellingen_zijbalk, zijbalk
+from src.ui import ZACHTE_REGEL_NAMEN, instellingen_zijbalk, vereis_recht, zijbalk
 from src.views import SOORTEN, keuzes, rooster_csv, rooster_stijl
 
 st.set_page_config(page_title="Rooster", layout="wide")
+vereis_recht("rooster")
 pad = zijbalk()
 instellingen = instellingen_zijbalk()
 
 st.title("Rooster")
 
-if not Path(pad).exists():
-    st.info("Er is nog geen database. Laad de voorbeelddata in de zijbalk.")
-    st.stop()
-
 data, meldingen = service.laad(pad)
+
+if not data.tijdslots and not data.lessen:
+    st.info(
+        "Er zijn nog geen gegevens. Vul ze in op de pagina Gegevens, "
+        "of laat de beheerder de voorbeelddata laden."
+    )
+    st.stop()
 
 kolommen = st.columns(5)
 for kolom, (naam, aantal) in zip(kolommen, service.aantallen(data).items()):

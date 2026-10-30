@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from conftest import log_in_op_pagina
 from streamlit.testing.v1 import AppTest
 
 from src import beheer, service
@@ -157,8 +158,7 @@ def test_van_een_lege_database_alles_invullen_en_rooster_maken(tmp_path):
 
 def _pagina(pad):
     at = AppTest.from_file(str(ROOT / "pages" / "1_Gegevens.py"), default_timeout=60)
-    at.session_state["pad"] = pad
-    return at.run()
+    return log_in_op_pagina(at, pad).run()
 
 
 def test_beheerpagina_start_met_lege_database(tmp_path):

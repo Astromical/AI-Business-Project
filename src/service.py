@@ -6,14 +6,24 @@ import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from src import auth, db
 from src.checker import controleer, tel_per_regel, tel_tussenuren
-from src.db import bewaar_rooster, laad_rooster, leeg_database, maak_schema, verbind
+from src.db import (
+    OpslaanFout,
+    bewaar_rooster,
+    laad_rooster,
+    leeg_database,
+    maak_schema,
+    verbind,
+)
 from src.loader import laad_probleem, valideer
 from src.models import (
+    Gebruiker,
     Instellingen,
     Melding,
     ProbleemData,
     Resultaat,
+    Rol,
     Schending,
     Toewijzing,
 )
@@ -138,3 +148,115 @@ def bewaard_rooster(
         data=data,
         tellingen=tel_per_regel(data, toewijzingen, zware_vakken),
     )
+
+
+def heeft_gebruikers(pad: str | Path) -> bool:
+    """Bestaat er al een account in deze database?"""
+    con = open_database(pad)
+    try:
+        return db.heeft_gebruikers(con)
+    finally:
+        con.close()
+
+
+def zoek_gebruiker(pad: str | Path, naam: str) -> Gebruiker | None:
+    """Het account met deze naam, zoals het nu in de database staat."""
+    con = open_database(pad)
+    try:
+        return db.lees_gebruiker(con, naam)
+    finally:
+        con.close()
+
+
+def gebruikers(pad: str | Path) -> list[Gebruiker]:
+    """Alle accounts."""
+    con = open_database(pad)
+    try:
+        return db.lees_gebruikers(con)
+    finally:
+        con.close()
+
+
+def log_in(pad: str | Path, naam: str, wachtwoord: str) -> Gebruiker | None:
+    """Het account als naam en wachtwoord kloppen, anders None."""
+    naam = _schone_naam(naam)
+    con = open_database(pad)
+    try:
+        opgeslagen = db.lees_wachtwoord_hash(con, naam)
+        if opgeslagen is None:
+            auth.hash_wachtwoord(wachtwoord)  # even lang rekenen, zodat de naam niet uitlekt
+            return None
+        return db.lees_gebruiker(con, naam) if auth.controleer_wachtwoord(wachtwoord, opgeslagen) else None
+    finally:
+        con.close()
+
+
+def _schone_naam(naam: str) -> str:
+    """Gebruikersnamen zijn hoofdletterongevoelig en zonder spaties eromheen."""
+    return naam.strip().lower()
+
+
+def _controleer_invoer(naam: str, wachtwoord: str) -> None:
+    """Weiger een lege naam of een te kort wachtwoord."""
+    if not naam:
+        raise OpslaanFout("Vul een gebruikersnaam in.")
+    _controleer_wachtwoord(wachtwoord)
+
+
+def _controleer_wachtwoord(wachtwoord: str) -> None:
+    """Weiger een te kort wachtwoord."""
+    if len(wachtwoord) < auth.MINIMALE_LENGTE:
+        raise OpslaanFout(f"Een wachtwoord heeft minstens {auth.MINIMALE_LENGTE} tekens.")
+
+
+def maak_eerste_beheerder(pad: str | Path, naam: str, wachtwoord: str) -> None:
+    """Maak de eerste beheerder; werkt alleen zolang er geen enkel account is."""
+    naam = _schone_naam(naam)
+    _controleer_invoer(naam, wachtwoord)
+    con = open_database(pad)
+    try:
+        if not db.voeg_eerste_beheerder_toe(con, naam, auth.hash_wachtwoord(wachtwoord)):
+            raise OpslaanFout("Er bestaat al een account. Log in of vraag het aan de beheerder.")
+    finally:
+        con.close()
+
+
+def maak_gebruiker(
+    pad: str | Path, naam: str, wachtwoord: str, rol: Rol, leraar_id: str | None = None
+) -> None:
+    """Maak een nieuw account aan."""
+    naam = _schone_naam(naam)
+    _controleer_invoer(naam, wachtwoord)
+    con = open_database(pad)
+    try:
+        db.voeg_gebruiker_toe(con, Gebruiker(naam, rol, leraar_id), auth.hash_wachtwoord(wachtwoord))
+    finally:
+        con.close()
+
+
+def wijzig_gebruiker(pad: str | Path, gebruiker: Gebruiker) -> None:
+    """Wijzig de rol en de gekoppelde leraar van een account."""
+    con = open_database(pad)
+    try:
+        db.wijzig_gebruiker(con, gebruiker)
+    finally:
+        con.close()
+
+
+def zet_wachtwoord(pad: str | Path, naam: str, wachtwoord: str) -> None:
+    """Geef een account een nieuw wachtwoord."""
+    _controleer_wachtwoord(wachtwoord)
+    con = open_database(pad)
+    try:
+        db.wijzig_wachtwoord(con, naam, auth.hash_wachtwoord(wachtwoord))
+    finally:
+        con.close()
+
+
+def verwijder_gebruiker(pad: str | Path, naam: str) -> None:
+    """Verwijder een account."""
+    con = open_database(pad)
+    try:
+        db.verwijder_gebruiker(con, naam)
+    finally:
+        con.close()
