@@ -169,20 +169,42 @@ def tel_dubbele_vakken(
     return dubbel
 
 
-def tel_per_regel(data: ProbleemData, toewijzingen: tuple[Toewijzing, ...]) -> dict[str, int]:
+def tel_zware_laatste_uren(
+    data: ProbleemData, toewijzingen: tuple[Toewijzing, ...], zware_vakken: tuple[str, ...]
+) -> int:
+    """Tel de lesuren van een zwaar vak in het laatste uur van hun dag."""
+    zwaar = {vak.lower() for vak in zware_vakken}
+    laatste: dict[str, int] = {}
+    for slot in data.tijdslots:
+        laatste[slot.dag] = max(laatste.get(slot.dag, 0), slot.uur)
+    aantal = 0
+    for t in toewijzingen:
+        slot = data.tijdslot_per_id.get(t.tijdslot_id)
+        if slot is not None and slot.uur == laatste[slot.dag] and t.lesuur.vak.lower() in zwaar:
+            aantal += 1
+    return aantal
+
+
+def tel_per_regel(
+    data: ProbleemData, toewijzingen: tuple[Toewijzing, ...], zware_vakken: tuple[str, ...] = ()
+) -> dict[str, int]:
     """Het aantal overtredingen per zachte regel, zonder gewicht."""
     return {
         "Z1": sum(tel_tussenuren(data, toewijzingen).values()),
         "Z2": sum(tel_tussenuren_leraren(data, toewijzingen).values()),
         "Z3": sum(tel_dubbele_vakken(data, toewijzingen).values()),
+        "Z4": tel_zware_laatste_uren(data, toewijzingen, zware_vakken),
     }
 
 
 def tel_straf(
-    data: ProbleemData, toewijzingen: tuple[Toewijzing, ...], gewichten: dict[str, int]
+    data: ProbleemData,
+    toewijzingen: tuple[Toewijzing, ...],
+    gewichten: dict[str, int],
+    zware_vakken: tuple[str, ...] = (),
 ) -> dict[str, int]:
     """Strafpunten per zachte regel (gewicht × aantal), voor elke regel met gewicht > 0."""
-    aantallen = tel_per_regel(data, toewijzingen)
+    aantallen = tel_per_regel(data, toewijzingen, zware_vakken)
     return {
         regel: gewicht * aantallen[regel]
         for regel, gewicht in gewichten.items()

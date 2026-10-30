@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Callable
 
 from ortools.sat.python import cp_model
@@ -33,6 +34,7 @@ ZACHTE_REGELS: dict[str, ZachteRegel] = {
     "Z1": constraints.z1_tussenuren_klassen,
     "Z2": constraints.z2_tussenuren_leraren,
     "Z3": constraints.z3_vak_een_keer_per_dag,
+    "Z4": constraints.z4_zware_vakken_laatste_uur,  # bouw_model geeft de zware vakken mee
 }
 
 # Alle zachte regels uit (ook de nog niet gebouwde), bijvoorbeeld voor fase 1.
@@ -63,6 +65,7 @@ def bouw_model(
     data: ProbleemData,
     uitgeschakeld: frozenset[str] = frozenset(),
     gewichten: dict[str, int] | None = None,
+    zware_vakken: tuple[str, ...] = (),
 ) -> tuple[cp_model.CpModel, constraints.Variabelen, dict[str, cp_model.LinearExpr]]:
     """Bouw het CP-SAT-model.
 
@@ -80,8 +83,10 @@ def bouw_model(
     if "H7" not in uitgeschakeld:
         constraints.h7_max_uren_per_dag(model, x, data)
     gewichten = Instellingen().gewichten if gewichten is None else gewichten
+    regels = dict(ZACHTE_REGELS)
+    regels["Z4"] = partial(constraints.z4_zware_vakken_laatste_uur, zware_vakken=zware_vakken)
     straffen: dict[str, cp_model.LinearExpr] = {
-        regel: sum(ZACHTE_REGELS[regel](model, x, data)) for regel in actieve_regels(gewichten)
+        regel: sum(regels[regel](model, x, data)) for regel in actieve_regels(gewichten)
     }
     model.Minimize(sum(gewichten[regel] * som for regel, som in straffen.items()))
     return model, x, straffen
@@ -129,19 +134,20 @@ def solve(
     if not actieve_regels(instellingen.gewichten):  # niets te verbeteren
         return Resultaat(status, _toewijzingen(data, oplossing), tijd, tijd_zoeken_s=tijd)
     limiet = max(instellingen.tijdslimiet_s, MINIMUM_FASE_2_S)
-    return _verbeter(data, uitgeschakeld, instellingen.gewichten, oplossing, limiet, tijd)
+    return _verbeter(data, uitgeschakeld, instellingen, oplossing, limiet, tijd)
 
 
 def _verbeter(
     data: ProbleemData,
     uitgeschakeld: frozenset[str],
-    gewichten: dict[str, int],
+    instellingen: Instellingen,
     start: Oplossing,
     tijdslimiet_s: float,
     tijd_fase_1: float,
 ) -> Resultaat:
     """Fase 2: minimaliseer de strafpunten, vertrekkend van het rooster uit fase 1."""
-    model, x, straffen = bouw_model(data, uitgeschakeld, gewichten)
+    gewichten, zware_vakken = instellingen.gewichten, instellingen.zware_vakken
+    model, x, straffen = bouw_model(data, uitgeschakeld, gewichten, zware_vakken)
     for sleutel, var in x.items():
         model.AddHint(var, start[sleutel])
     solver, status = _los_op(model, tijdslimiet_s)
@@ -153,7 +159,7 @@ def _verbeter(
             status, _toewijzingen(data, oplossing), tijd, sum(straf.values()), straf, tijd_fase_1
         )
     # Fase 2 kwam niet tot een rooster: houd het rooster uit fase 1 en reken de straf uit.
-    straf = waardeer(data, uitgeschakeld, gewichten, start)
+    straf = waardeer(data, uitgeschakeld, gewichten, start, zware_vakken)
     return Resultaat(
         "geldig", _toewijzingen(data, start), tijd, sum(straf.values()), straf, tijd_fase_1
     )
@@ -164,9 +170,10 @@ def waardeer(
     uitgeschakeld: frozenset[str],
     gewichten: dict[str, int],
     oplossing: Oplossing,
+    zware_vakken: tuple[str, ...] = (),
 ) -> dict[str, int]:
     """De strafpunten per zachte regel van een vast rooster (alle x vastgezet)."""
-    model, x, straffen = bouw_model(data, uitgeschakeld, gewichten)
+    model, x, straffen = bouw_model(data, uitgeschakeld, gewichten, zware_vakken)
     for sleutel, var in x.items():
         model.Add(var == oplossing[sleutel])
     solver, status = _los_op(model, 30)

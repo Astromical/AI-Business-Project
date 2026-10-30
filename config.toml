@@ -6,6 +6,9 @@ tijdslimiet_s = 30
 # Bovengrens voor het zoeken naar het eerste geldige rooster (fase 1).
 max_tijd_zoeken_s = 300
 
+# Vakken die Z4 liever niet in het laatste uur van de dag ziet (hoofdletters tellen niet).
+zware_vakken = ["wiskunde"]
+
 # Strafpunten per tussenuur e.d.; gewicht 0 schakelt een zachte regel uit.
 # Alleen Z1 is gebouwd; Z2 tot en met Z4 zijn (nog) niet in gebruik.
 [gewichten]

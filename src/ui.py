@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import streamlit as st
 
 from src import service
@@ -16,6 +18,7 @@ ZACHTE_REGEL_NAMEN: dict[str, str] = {
     "Z1": "Tussenuren klassen",
     "Z2": "Tussenuren leraren",
     "Z3": "Dubbele vakuren",
+    "Z4": "Zware vakken laatste uur",
 }
 
 
@@ -74,8 +77,10 @@ def instellingen_zijbalk() -> Instellingen:
                 standaard.gewichten.get(regel, 0),
                 key=f"gewicht_{regel.lower()}",
             )
+        zwaar = ", ".join(standaard.zware_vakken) or "geen"
+        st.caption(f"Zware vakken (Z4, instelbaar in config.toml): {zwaar}.")
         st.caption(
             f"Zoeken naar een eerste geldig rooster duurt hoogstens "
             f"{standaard.max_tijd_zoeken_s:.0f} seconden (instelbaar in config.toml)."
         )
-    return Instellingen(float(tijdslimiet), gewichten, standaard.max_tijd_zoeken_s)
+    return replace(standaard, tijdslimiet_s=float(tijdslimiet), gewichten=gewichten)

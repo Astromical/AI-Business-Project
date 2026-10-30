@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 from pathlib import Path
 
 from src.checker import controleer
@@ -71,7 +72,7 @@ def _instellingen(tijdslimiet_s: float | None) -> Instellingen:
     basis = laad_instellingen()
     if tijdslimiet_s is None:
         return basis
-    return Instellingen(tijdslimiet_s, basis.gewichten, basis.max_tijd_zoeken_s)
+    return replace(basis, tijdslimiet_s=tijdslimiet_s)
 
 
 def _tijden(resultaat: Resultaat) -> str:

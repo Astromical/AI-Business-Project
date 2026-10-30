@@ -128,6 +128,29 @@ def z3_vak_een_keer_per_dag(
     return straf
 
 
+def z4_zware_vakken_laatste_uur(
+    model: cp_model.CpModel,
+    x: Variabelen,
+    data: ProbleemData,
+    zware_vakken: tuple[str, ...] = (),
+) -> list[cp_model.IntVar]:
+    """Z4: de x-variabelen van zware vakken in het laatste uur van een dag.
+
+    Het laatste uur is per dag het hoogste uur in de tijdslots, zodat een kortere dag
+    (bijvoorbeeld woensdag) meetelt met zijn eigen laatste uur.
+    """
+    zwaar = {vak.lower() for vak in zware_vakken}
+    laatste: dict[str, int] = {}
+    for slot in data.tijdslots:
+        laatste[slot.dag] = max(laatste.get(slot.dag, 0), slot.uur)
+    laatste_slots = {slot.id for slot in data.tijdslots if slot.uur == laatste[slot.dag]}
+    return [
+        var
+        for (l, s, r), var in x.items()
+        if s in laatste_slots and data.lesuren[l].vak.lower() in zwaar
+    ]
+
+
 def _tussenuren(
     model: cp_model.CpModel,
     x: Variabelen,

@@ -42,7 +42,7 @@ if berekening is not None and not service.is_actueel(berekening, data):
     st.info(
         "De gegevens zijn veranderd sinds de laatste berekening. Bereken het rooster opnieuw."
     )
-berekening = berekening or service.bewaard_rooster(pad, data)
+berekening = berekening or service.bewaard_rooster(pad, data, instellingen.zware_vakken)
 if berekening is not None:
     resultaat = berekening.resultaat
     kolommen = st.columns(4)

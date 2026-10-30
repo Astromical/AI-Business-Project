@@ -451,6 +451,16 @@ Teamkeuzes (30 oktober 2026): zware vakken voor Z4 = alleen wiskunde; standaardg
 
 **Open punten:** de voorbeelddata met alle regels samen wordt gemeten in S4.5.
 
+### S4.4 · Zware vakken niet in het laatste uur (Z4) (30 oktober 2026)
+
+**Bestanden:** `config.toml` (`zware_vakken = ["wiskunde"]`, teamkeuze), `src/models.py` (`Instellingen.zware_vakken`, standaard leeg), `src/config.py` (leest de lijst), `src/constraints.py` (`z4_zware_vakken_laatste_uur`: de x-variabelen van zware vakken in het laatste uur van hun dag, zonder hulpvariabelen), `src/solver.py` (Z4 in `ZACHTE_REGELS`; `bouw_model`, `_verbeter` en `waardeer` geven de zware vakken door), `src/checker.py` (`tel_zware_laatste_uren`, Z4 in `tel_per_regel` en `tel_straf`), `src/service.py` en `pages/2_Rooster.py` (zware vakken mee voor de telling, ook bij een bewaard rooster), `src/ui.py` (schuifregelaar Z4 en de lijst zware vakken als tekst), `src/cli.py` (neemt de zware vakken uit `config.toml` over), nieuw `tests/test_z4.py`.
+
+**Keuzes:** het laatste uur is per dag het hoogste uur in de tijdslots. Vaknamen worden zonder onderscheid tussen hoofdletters en kleine letters vergeleken ("Wiskunde" telt als "wiskunde"). Het schema is niet aangepast.
+
+**Testresultaat:** `pytest`: 153 geslaagd, 0 overgeslagen (ongeveer 4 min 40 s). Geen bestaande test aangepast.
+
+**Open punten:** de lijst zware vakken is in de app alleen te lezen, niet te bewerken (zoals gepland).
+
 ## Geblokkeerd
 
 Niets.

@@ -101,7 +101,8 @@ def bereken(data: ProbleemData, instellingen: Instellingen | None = None) -> Ber
     if resultaat.status == "onoplosbaar":
         tijdslimiet = min(10.0, (instellingen or Instellingen()).tijdslimiet_s)
         uitleg = verklaar(data, tijdslimiet).teksten
-    tellingen = tel_per_regel(data, resultaat.toewijzingen)
+    zware_vakken = (instellingen or Instellingen()).zware_vakken
+    tellingen = tel_per_regel(data, resultaat.toewijzingen, zware_vakken)
     return Berekening(
         resultaat, schendingen, tussenuren, uitleg=uitleg, data=data, tellingen=tellingen
     )
@@ -116,7 +117,9 @@ def bewaar(pad: str | Path, toewijzingen: tuple[Toewijzing, ...]) -> None:
         con.close()
 
 
-def bewaard_rooster(pad: str | Path, data: ProbleemData) -> Berekening | None:
+def bewaard_rooster(
+    pad: str | Path, data: ProbleemData, zware_vakken: tuple[str, ...] = ()
+) -> Berekening | None:
     """Het bewaarde rooster met controle, of None als er geen is."""
     con = open_database(pad)
     try:
@@ -133,5 +136,5 @@ def bewaard_rooster(pad: str | Path, data: ProbleemData) -> Berekening | None:
         tussenuren,
         True,
         data=data,
-        tellingen=tel_per_regel(data, toewijzingen),
+        tellingen=tel_per_regel(data, toewijzingen, zware_vakken),
     )
