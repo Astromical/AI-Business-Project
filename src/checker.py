@@ -6,6 +6,7 @@ Gebruikt geen OR-Tools en geen code uit solver.py of constraints.py.
 from __future__ import annotations
 
 from collections import defaultdict
+from typing import Callable
 
 from src.models import Lesuur, ProbleemData, Schending, Toewijzing
 
@@ -118,30 +119,56 @@ def _h7(data: ProbleemData, toewijzingen: tuple[Toewijzing, ...]) -> list[Schend
 
 def tel_tussenuren(data: ProbleemData, toewijzingen: tuple[Toewijzing, ...]) -> dict[str, int]:
     """Tel per klas de tussenuren: vrije uren met eerder en later die dag nog een les."""
+    return _tel_gaten(data, toewijzingen, lambda uur: uur.klas, data.klassen)
+
+
+def tel_tussenuren_leraren(
+    data: ProbleemData, toewijzingen: tuple[Toewijzing, ...]
+) -> dict[str, int]:
+    """Tel per leraar (id) de tussenuren."""
+    leraren = tuple(leraar.id for leraar in data.leraren)
+    return _tel_gaten(data, toewijzingen, lambda uur: uur.leraar_id, leraren)
+
+
+def _tel_gaten(
+    data: ProbleemData,
+    toewijzingen: tuple[Toewijzing, ...],
+    groep_van: Callable[[Lesuur], str],
+    groepen: tuple[str, ...],
+) -> dict[str, int]:
+    """Tel per groep de vrije uren met eerder en later die dag nog een les."""
     bezet: dict[tuple[str, str], set[int]] = defaultdict(set)
     for t in toewijzingen:
         slot = data.tijdslot_per_id.get(t.tijdslot_id)
         if slot is not None:
-            bezet[t.lesuur.klas, slot.dag].add(slot.uur)
+            bezet[groep_van(t.lesuur), slot.dag].add(slot.uur)
     uren_per_dag: dict[str, list[int]] = defaultdict(list)
     for slot in data.tijdslots:
         uren_per_dag[slot.dag].append(slot.uur)
-    aantal = {klas: 0 for klas in data.klassen}
-    for (klas, dag), uren in bezet.items():
+    aantal = dict.fromkeys(groepen, 0)
+    for (groep, dag), uren in bezet.items():
         eerste, laatste = min(uren), max(uren)
-        aantal[klas] += sum(
+        aantal[groep] = aantal.get(groep, 0) + sum(
             1 for uur in uren_per_dag[dag] if eerste < uur < laatste and uur not in uren
         )
     return aantal
+
+
+def tel_per_regel(data: ProbleemData, toewijzingen: tuple[Toewijzing, ...]) -> dict[str, int]:
+    """Het aantal overtredingen per zachte regel, zonder gewicht."""
+    return {
+        "Z1": sum(tel_tussenuren(data, toewijzingen).values()),
+        "Z2": sum(tel_tussenuren_leraren(data, toewijzingen).values()),
+    }
 
 
 def tel_straf(
     data: ProbleemData, toewijzingen: tuple[Toewijzing, ...], gewichten: dict[str, int]
 ) -> dict[str, int]:
     """Strafpunten per zachte regel (gewicht × aantal), voor elke regel met gewicht > 0."""
-    tellingen = {"Z1": lambda: sum(tel_tussenuren(data, toewijzingen).values())}
+    aantallen = tel_per_regel(data, toewijzingen)
     return {
-        regel: gewicht * tellingen[regel]()
+        regel: gewicht * aantallen[regel]
         for regel, gewicht in gewichten.items()
-        if gewicht > 0 and regel in tellingen
+        if gewicht > 0 and regel in aantallen
     }

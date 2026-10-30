@@ -423,6 +423,22 @@ Teamkeuzes (30 oktober 2026): zware vakken voor Z4 = alleen wiskunde; standaardg
 
 **Open punten:** geen.
 
+### S4.2 · Geen tussenuren voor leraren (Z2) (30 oktober 2026)
+
+**Bestanden:** `src/constraints.py` (`z2_tussenuren_leraren`; Z1 en Z2 delen de hulpfunctie `_tussenuren`), `src/solver.py` (Z2 in `ZACHTE_REGELS`), `src/checker.py` (`tel_tussenuren_leraren`, gedeelde `_tel_gaten`, `tel_per_regel`), `src/service.py` (`Berekening.tellingen`), `src/ui.py` (`ZACHTE_REGEL_NAMEN`, schuifregelaar per regel), `pages/2_Rooster.py` (tweede rij met een telling per zachte regel), nieuw `tests/test_z2.py`.
+
+**Aangepaste tests:** `tests/test_z1.py` en `tests/test_twee_fases.py` geven nu expliciet `{"Z1": 10}` mee waar ze alleen Z1 testen (met de standaardgewichten telt Z2 mee). `tests/test_service.py` zet in de zijbalktest ook Z2 op 0 voordat het strafscore 0 verwacht. De verwachtingen zelf zijn niet verzwakt.
+
+**Testresultaat:** `pytest`: 141 geslaagd, 0 overgeslagen (ongeveer 4 min 20 s).
+
+**Gemeten op de voorbeelddata** (verbetertijd 30 s):
+
+- tussenuren leraren zonder Z2 (alleen Z1): 40
+- met Z1 en Z2: 0 tussenuren leraren, 0 tussenuren klassen, status `optimaal` na 9,8 s (zoeken 3,4 s)
+- grote variant met alleen Z1, ter vergelijking: `geldig`, 54,4 s, strafscore 640
+
+**Open punten:** de grote variant met Z1 en Z2 samen is nog niet gemeten; dat gebeurt in S4.5.
+
 ## Geblokkeerd
 
 Niets.

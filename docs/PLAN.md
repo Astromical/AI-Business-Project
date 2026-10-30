@@ -226,7 +226,7 @@ Harde regels mogen nooit geschonden worden; zachte regels geven strafpunten die 
 | S3.5 | T19 | Beheerpagina voor gegevens | Should | 3 | Klaar |
 | S3.6 | T18 | Documentatie en demo | Must | 2 | Klaar |
 | S4.1 | T16 | Zachte regels generiek maken | Could | 2 | Klaar |
-| S4.2 | T16 | Geen tussenuren leraren (Z2) | Could | 3 | Open |
+| S4.2 | T16 | Geen tussenuren leraren (Z2) | Could | 3 | Klaar |
 | S4.3 | T16 | Vak niet twee keer per dag (Z3) | Could | 2 | Open |
 | S4.4 | T16 | Zware vakken niet in het laatste uur (Z4) | Could | 3 | Open |
 | S4.5 | T16 | Meting, documentatie en demo | Could | 2 | Open |

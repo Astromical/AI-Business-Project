@@ -11,6 +11,7 @@ from src.models import Instellingen
 from src.solver import solve
 
 GEEN_Z1 = {"Z1": 0}
+ALLEEN_Z1 = {"Z1": 10}  # andere zachte regels uit, zodat alleen Z1 getest wordt
 
 
 def _een_dag(onbeschikbaar: frozenset[int]) -> ProbleemData:
@@ -32,7 +33,7 @@ def test_checker_telt_tussenuur():
 
 
 def test_klein_geval_beste_rooster_heeft_geen_tussenuren(klein_probleem):
-    resultaat = solve(klein_probleem, Instellingen(10))
+    resultaat = solve(klein_probleem, Instellingen(10, ALLEEN_Z1))
     assert resultaat.straf_per_regel == {"Z1": 0}
     assert sum(tel_tussenuren(klein_probleem, resultaat.toewijzingen).values()) == 0
 
@@ -48,7 +49,7 @@ def test_z1_kiest_het_rooster_zonder_tussenuur():
 def test_onvermijdelijk_tussenuur_wordt_gestraft():
     # Jan kan alleen op uur 1 en 3: het tussenuur is niet te vermijden
     data = _een_dag(frozenset({2}))
-    resultaat = solve(data, Instellingen(10))
+    resultaat = solve(data, Instellingen(10, ALLEEN_Z1))
     assert resultaat.straf_per_regel == {"Z1": 10}
     assert resultaat.strafscore == 10
     assert sum(tel_tussenuren(data, resultaat.toewijzingen).values()) == 1
@@ -78,7 +79,7 @@ def voorbeeld(tmp_path_factory):
 
 def test_voorbeelddata_z1_beter_dan_nulmeting(voorbeeld):
     nul = solve(voorbeeld, Instellingen(30, GEEN_Z1))
-    met = solve(voorbeeld, Instellingen(30))
+    met = solve(voorbeeld, Instellingen(30, ALLEEN_Z1))
     nul_gaten = sum(tel_tussenuren(voorbeeld, nul.toewijzingen).values())
     met_gaten = sum(tel_tussenuren(voorbeeld, met.toewijzingen).values())
     print(f"nulmeting {nul_gaten} tussenuren, met Z1 {met_gaten}, tijd {met.oplostijd_s:.1f}s")

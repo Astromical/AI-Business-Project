@@ -94,6 +94,7 @@ def test_zijbalk_gewicht_verandert_resultaat(pad):
     met = {m.label: m.value for m in at.metric}
     assert met["Tussenuren klassen"] == "0"
     at.slider(key="gewicht_z1").set_value(0)
+    at.slider(key="gewicht_z2").set_value(0)  # alle zachte regels uit: strafscore 0
     at = next(b for b in at.run().button if b.label == "Rooster berekenen").click().run()
     zonder = {m.label: m.value for m in at.metric}
     assert int(zonder["Tussenuren klassen"]) > 0

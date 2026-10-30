@@ -90,22 +90,41 @@ def _reif_of(model: cp_model.CpModel, literals: list[cp_model.IntVar]) -> cp_mod
 def z1_tussenuren_klassen(
     model: cp_model.CpModel, x: Variabelen, data: ProbleemData
 ) -> list[cp_model.IntVar]:
-    """Z1: geef een strafvariabele per tussenuur van een klas.
+    """Z1: geef een strafvariabele per tussenuur van een klas."""
+    return _tussenuren(model, x, data, lambda uur: uur.klas, data.klassen)
+
+
+def z2_tussenuren_leraren(
+    model: cp_model.CpModel, x: Variabelen, data: ProbleemData
+) -> list[cp_model.IntVar]:
+    """Z2: geef een strafvariabele per tussenuur van een leraar."""
+    leraren = tuple(leraar.id for leraar in data.leraren)
+    return _tussenuren(model, x, data, lambda uur: uur.leraar_id, leraren)
+
+
+def _tussenuren(
+    model: cp_model.CpModel,
+    x: Variabelen,
+    data: ProbleemData,
+    groep_van: Callable[[Lesuur], str],
+    groepen: tuple[str, ...],
+) -> list[cp_model.IntVar]:
+    """Strafvariabelen voor de tussenuren per groep (klas of leraar) en dag.
 
     Een tussenuur is een vrij uur met eerder en later die dag nog een les. Alle
     hulpvariabelen zijn in beide richtingen gekoppeld, dus een strafvariabele is
     precies dan 1 als er echt een tussenuur is.
     """
-    klas = [uur.klas for uur in data.lesuren]
-    per_klas_slot = _groepeer(x, lambda l, s, r: (klas[l], s))
+    groep = [groep_van(uur) for uur in data.lesuren]
+    per_groep_slot = _groepeer(x, lambda l, s, r: (groep[l], s))
     straf: list[cp_model.IntVar] = []
-    for k in data.klassen:
+    for g in groepen:
         for dag in data.dagen:
             slots = sorted((s for s in data.tijdslots if s.dag == dag), key=lambda s: s.uur)
             bezet = []
             for slot in slots:
-                b = model.NewBoolVar(f"bezet_{k}_{slot.id}")
-                model.Add(sum(per_klas_slot.get((k, slot.id), [])) == b)
+                b = model.NewBoolVar(f"bezet_{g}_{slot.id}")
+                model.Add(sum(per_groep_slot.get((g, slot.id), [])) == b)
                 bezet.append(b)
             straf += _tussenuren_van_dag(model, bezet)
     return straf

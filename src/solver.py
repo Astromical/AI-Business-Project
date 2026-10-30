@@ -31,6 +31,7 @@ ZachteRegel = Callable[
 # De gebouwde zachte regels: regelnaam -> functie die de strafvariabelen geeft.
 ZACHTE_REGELS: dict[str, ZachteRegel] = {
     "Z1": constraints.z1_tussenuren_klassen,
+    "Z2": constraints.z2_tussenuren_leraren,
 }
 
 # Alle zachte regels uit (ook de nog niet gebouwde), bijvoorbeeld voor fase 1.
