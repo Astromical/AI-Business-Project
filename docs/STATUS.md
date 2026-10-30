@@ -550,6 +550,8 @@ Op verzoek van het team, op branch `feature/conversie`.
 
 **Testresultaat:** `tests/test_conversie.py`, `tests/test_beheer.py` en `tests/test_rollen.py`: 106 geslaagd, met nagebootst uploaden via AppTest. De volledige suite is niet opnieuw gedraaid; de solver is niet gewijzigd.
 
+**Volledige route:** een verzonnen WebUntis-JSON (klas 4TEST, 24 lesuren) bovenop de voorbeelddata gaf via de pagina's Importeren en Rooster (AppTest) status `geldig`, 37 s, strafscore 102 en 0 schendingen. Een echte export met 50 lesuren past niet: het schema laat maximaal 40 tijdslots toe.
+
 **Open punten:** niet in de browser bekeken. Lokalen en tijdslots worden niet geïmporteerd. Geïmporteerde leraren krijgen maximaal 8 uur per dag.
 
 ## Geblokkeerd

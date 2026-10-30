@@ -265,6 +265,27 @@ def test_mislukte_import_laat_niets_achter(con):
     assert beheer.lees(con, "leraar").empty and beheer.lees(con, "les").empty
 
 
+def test_webuntis_json_wordt_een_geldig_rooster(con):
+    from src.checker import controleer
+    from src.db import lees_tabel, maak_tijdslots
+    from src.loader import laad_probleem
+    from src.models import Instellingen
+    from src.solver import solve
+
+    maak_tijdslots(con, {"maandag": 3, "dinsdag": 3})
+    con.execute("INSERT INTO lokaal VALUES ('R1', 'Lokaal 1', 'regulier')")
+    con.commit()
+    blokken = [_blok("09:00", "11:00", "Wiskunde"), _blok("13:00", "15:00", "Frans", docenten=("Peters",))]
+    uitkomst = converteer("rooster", json.dumps(_webuntis(blokken)).encode())
+    assert not uitkomst.heeft_fouten
+    beheer.importeer(con, uitkomst.rijen)
+    data = laad_probleem(con)
+    resultaat = solve(data, Instellingen(2))
+    assert resultaat.status in ("optimaal", "geldig")
+    assert len(resultaat.toewijzingen) == 4 and controleer(data, resultaat.toewijzingen) == []
+    assert len(lees_tabel(con, "leraar")) == 2
+
+
 # --- pagina ---
 
 
