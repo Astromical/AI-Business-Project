@@ -197,15 +197,15 @@ Harde regels mogen nooit geschonden worden; zachte regels geven strafpunten die 
 | Nr | Zachte regel | Gewicht | Sessie |
 | --- | --- | --- | --- |
 | Z1 | Geen tussenuren voor klassen | 10 | S3.1 |
-| Z2 | Geen tussenuren voor leraren | 5 | Could |
-| Z3 | Hetzelfde vak voor een klas niet twee keer op één dag | 5 | Could |
-| Z4 | Zware vakken liever niet in het laatste uur | 2 | Could |
+| Z2 | Geen tussenuren voor leraren | 5 | S4.2 |
+| Z3 | Hetzelfde vak voor een klas niet twee keer op één dag | 5 | S4.3 |
+| Z4 | Zware vakken liever niet in het laatste uur | 2 | S4.4 |
 
 **Modelleertip voor tussenuren (Z1):** maak per klas, dag en uur een hulpvariabele `bezet[k, d, u]`. Een tussenuur op uur `u` betekent: `u` is vrij, terwijl er eerder en later die dag nog een les is. Modelleer dat met hulpvariabelen `eerder_bezet` en `later_bezet` per uur, en tel `vrij AND eerder_bezet AND later_bezet` als strafpunt. Koppel elke hulpvariabele en strafvariabele in beide richtingen (volledige reïficatie, met `AddBoolAnd` en `AddBoolOr` plus `OnlyEnforceIf`), niet alleen met een ondergrens. Anders kan een strafvariabele bij een niet-optimale oplossing op 1 staan zonder echt tussenuur, en dan telt de checker iets anders dan de solver.
 
 ## Sessieoverzicht
 
-16 sessies over 3 sprints, samen 46 story points; werk ze strikt in deze volgorde af en zet de status hier bij na elke sessie.
+21 sessies over 4 sprints, samen 58 story points; werk ze strikt in deze volgorde af en zet de status hier bij na elke sessie.
 
 | Sessie | Taak | Wat | Prio | SP | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -225,10 +225,15 @@ Harde regels mogen nooit geschonden worden; zachte regels geven strafpunten die 
 | S3.4 | T15 | Uitleg bij onoplosbaar rooster | Should | 5 | Klaar |
 | S3.5 | T19 | Beheerpagina voor gegevens | Should | 3 | Klaar |
 | S3.6 | T18 | Documentatie en demo | Must | 2 | Klaar |
+| S4.1 | T16 | Zachte regels generiek maken | Could | 2 | Open |
+| S4.2 | T16 | Geen tussenuren leraren (Z2) | Could | 3 | Open |
+| S4.3 | T16 | Vak niet twee keer per dag (Z3) | Could | 2 | Open |
+| S4.4 | T16 | Zware vakken niet in het laatste uur (Z4) | Could | 3 | Open |
+| S4.5 | T16 | Meting, documentatie en demo | Could | 2 | Open |
 
-Sprint 1 telt 14 SP, sprint 2 14 SP en sprint 3 18 SP. Sprint 3 is dus te vol: valt er tijd tekort, dan schuiven eerst S3.4 en daarna S3.2 naar Could. S3.6 doet het team altijd.
+Sprint 1 telt 14 SP, sprint 2 14 SP, sprint 3 18 SP en sprint 4 12 SP. Sprint 3 is dus te vol: valt er tijd tekort, dan schuiven eerst S3.4 en daarna S3.2 naar Could. S3.6 doet het team altijd.
 
-T19 (beheerpagina) is nieuw ten opzichte van de presentatie en moet daar nog bij. T16 en T17 komen hier niet voor; controleer dat dit klopt met de backlog in de presentatie.
+T19 (beheerpagina) is nieuw ten opzichte van de presentatie en moet daar nog bij. T16 (Z2–Z4) staat sinds 30 oktober 2026 in sprint 4. T17 komt hier niet voor; controleer dat dit klopt met de backlog in de presentatie.
 
 ## Sprint 1: de solver werkt in de terminal
 
@@ -557,6 +562,119 @@ Sprintdoel: het rooster heeft zo weinig mogelijk tussenuren, is in te stellen, o
 - [ ] `pytest` slaagt
 
 **Sprintreview 3 (team):** eindpresentatie aan de project-eigenaar, gevolgd door een retrospective.
+
+## Sprint 4: meer zachte regels
+
+Sprintdoel: naast Z1 houdt de solver ook rekening met tussenuren van leraren (Z2), spreiding van vakken over de week (Z3) en zware vakken aan het einde van de dag (Z4). Elke regel staat aan of uit met een eigen gewicht in de zijbalk, en de checker telt elke regel na zonder OR-Tools.
+
+**Teamkeuzes vóór S4.1:**
+
+- [ ] Welke vakken zijn "zwaar" voor Z4? Voorstel: wiskunde, nederlands, frans en natuurkunde. De lijst komt in `config.toml`, niet in de database.
+- [ ] Kloppen de standaardgewichten Z1 = 10, Z2 = 5, Z3 = 5 en Z4 = 2?
+
+**Werkwijze:** S4.2 tot en met S4.4 volgen hetzelfde patroon als Z1 in S3.1: een functie in `constraints.py` die strafvariabelen teruggeeft, een telfunctie in `checker.py`, een schuifregelaar in de zijbalk en een cijfer op de pagina Rooster. De test "de checker telt hetzelfde als de solver" is voor elke regel verplicht: daarom moet elke strafvariabele in beide richtingen gekoppeld zijn (zie de modelleertip bij "Constraints").
+
+**Let op bij bestaande tests:** een regel die niet in `gewichten` staat, telt als gewicht 0. Tests die nu `{"Z1": 0}` of `{"Z1": 10}` meegeven, blijven dus alleen Z1 testen. Tests die de standaardgewichten gebruiken (`Instellingen()`) krijgen vanaf S4.2 ook Z2–Z4 mee; past zo'n test niet meer, geef dan expliciet `{"Z1": ...}` mee in plaats van de verwachting te verzwakken, en noteer het in `docs/STATUS.md`.
+
+### S4.1 · Zachte regels generiek maken (T16, 2 SP)
+
+**Doel:** de code rond zachte regels werkt voor Z1–Z4, zodat elke volgende sessie alleen haar eigen regel toevoegt.
+
+**Doen:**
+
+1. Vervang in `solver.py` de vaste verwijzingen naar `"Z1"` door een tabel `ZACHTE_REGELS: dict[str, Callable]` van regelnaam naar constraintfunctie. `bouw_model` bouwt elke regel met gewicht > 0.
+2. Fase 2 draait zodra minstens één zachte regel een gewicht > 0 heeft (nu kijkt `solve` alleen naar Z1).
+3. `GEEN_ZACHTE_REGELS` zet alle zachte regels op 0, en staat op één plaats: `uitleg.py` gebruikt die uit `solver.py` in plaats van een eigen kopie.
+4. Maak in `checker.py` een functie `tel_straf(data, toewijzingen, gewichten) -> dict[str, int]` die per regel gewicht × aantal geeft, voorlopig alleen voor Z1.
+5. Test: met alleen Z1 aan is het resultaat gelijk aan dat van vóór deze sessie; met alle gewichten op 0 draait fase 2 niet; `tel_straf` geeft dezelfde `straf_per_regel` als de solver.
+
+**Klaar als:**
+
+- [ ] er staat buiten `ZACHTE_REGELS` en de zijbalk geen `"Z1"` meer hard in `solver.py`, `service.py` en `uitleg.py`
+- [ ] `pytest` slaagt, zonder dat bestaande tests aangepast moeten worden
+
+**Niet doen:** nog geen nieuwe regel bouwen; niets aan het datamodel veranderen.
+
+### S4.2 · Geen tussenuren voor leraren (T16, Z2, 3 SP)
+
+**Doel:** de solver vermijdt ook tussenuren van leraren.
+
+**Doen:**
+
+1. Bouw `z2_tussenuren_leraren` in `constraints.py`. Hergebruik `_tussenuren_van_dag`: maak een gedeelde hulpfunctie die `bezet` per groep en dag opbouwt, zodat Z1 (per klas) en Z2 (per leraar) dezelfde code gebruiken.
+2. Voeg Z2 toe aan `ZACHTE_REGELS`.
+3. Tel in `checker.py` de tussenuren per leraar (`tel_tussenuren_leraren`) en neem Z2 op in `tel_straf`.
+4. Zijbalk: schuifregelaar "Gewicht tussenuren leraren (Z2)", 0–20, standaard uit `config.toml`. Pagina Rooster: toon het aantal tussenuren van leraren naast dat van klassen.
+5. Meet op de voorbeelddata het aantal tussenuren van leraren met en zonder Z2 en zet beide cijfers in `docs/STATUS.md`.
+6. Test: een klein geval waarbij een leraar met Z2 0 tussenuren krijgt en zonder Z2 niet gegarandeerd; de checker telt evenveel als de solver.
+
+**Klaar als:**
+
+- [ ] de checker telt hetzelfde aantal tussenuren van leraren als de solver rapporteert
+- [ ] de voorbeelddata met Z1 en Z2 aan geeft binnen 30 seconden verbetertijd een geldig rooster
+- [ ] `pytest` slaagt
+
+**Niet doen:** geen maximum op het aantal tussenuren als harde regel.
+
+### S4.3 · Vak niet twee keer op één dag (T16, Z3, 2 SP)
+
+**Doel:** een klas krijgt een vak liefst hoogstens één keer per dag.
+
+**Doen:**
+
+1. Bouw `z3_vak_een_keer_per_dag` in `constraints.py`: per klas, vak en dag is `n` het aantal ingeplande lesuren, en de straf is `max(0, n − 1)`. Gebruik een `IntVar` met `AddMaxEquality`, zodat de straf exact gelijk is aan `max(0, n − 1)` en niet alleen een ondergrens.
+2. Groepeer op `(klas, vak)`, niet op `les_id`: twee lessen met hetzelfde vak voor dezelfde klas tellen samen.
+3. Tel in `checker.py` per klas het aantal "dubbele" lesuren (`tel_dubbele_vakken`) en neem Z3 op in `tel_straf`.
+4. Zijbalk: schuifregelaar voor Z3. Pagina Rooster: toon het aantal dubbele vakuren.
+5. Test: een vak met 2 uur per week op een week van 2 dagen geeft met Z3 straf 0; een vak met meer uren dan er dagen zijn geeft de kleinst mogelijke straf; de checker telt evenveel als de solver.
+
+**Klaar als:**
+
+- [ ] de checker telt hetzelfde aantal dubbele vakuren als de solver rapporteert
+- [ ] `pytest` slaagt
+
+**Niet doen:** geen blokuren (twee opeenvolgende uren) toestaan of afdwingen; lessen van twee uur zijn buiten scope.
+
+### S4.4 · Zware vakken niet in het laatste uur (T16, Z4, 3 SP)
+
+**Doel:** zware vakken staan liefst niet in het laatste uur van de dag.
+
+**Doen:**
+
+1. Voeg in `config.toml` `zware_vakken = [...]` toe (de lijst uit de teamkeuze), en in `Instellingen` het veld `zware_vakken: tuple[str, ...]`. `laad_instellingen` leest het in; ontbreekt het, dan is de lijst leeg.
+2. Het "laatste uur" van een dag is het hoogste uur van die dag in de tijdslots. Dagen kunnen verschillend lang zijn (bijvoorbeeld een korte woensdag).
+3. Bouw `z4_zware_vakken_laatste_uur` in `constraints.py`: de straf is de som van alle `x[l, s, r]` met een zwaar vak in een laatste uur. Er zijn geen hulpvariabelen nodig. Geef de lijst zware vakken mee via de functie; `constraints.py` leest `config.toml` niet zelf.
+4. Tel in `checker.py` het aantal zware lesuren in een laatste uur (`tel_zware_laatste_uren`) en neem Z4 op in `tel_straf`.
+5. Zijbalk: schuifregelaar voor Z4, en de lijst zware vakken als tekst (alleen tonen, niet bewerken). Pagina Rooster: toon het aantal zware laatste uren.
+6. Test: een klein geval waarin een zwaar vak met Z4 nooit in het laatste uur staat; een dag met minder uren telt het juiste laatste uur; een lege lijst geeft altijd straf 0; de checker telt evenveel als de solver.
+
+**Klaar als:**
+
+- [ ] de checker telt hetzelfde aantal zware laatste uren als de solver rapporteert
+- [ ] `pytest` slaagt
+
+**Niet doen:** geen kolom "zwaar" in de tabel `les` en geen aanpassing van het schema; de lijst staat alleen in `config.toml`.
+
+### S4.5 · Meting, documentatie en demo (T16, 2 SP)
+
+**Doel:** het team weet wat de vier zachte regels samen kosten en kan ze tonen in de demo.
+
+**Doen:**
+
+1. Meet op de voorbeelddata en de variant `groot` met alle regels op hun standaardgewicht: zoektijd, verbetertijd, status, strafscore en de telling per regel. Zet dat in een tabel in `docs/STATUS.md` en de README.
+2. Wordt de voorbeelddata niet meer binnen 30 seconden `optimaal`, noteer dat dan als bevinding; pas de standaardgewichten niet aan zonder teambeslissing.
+3. Werk de README bij: de tabel met zachte regels, de zin "Z2 tot en met Z4 zijn niet gebouwd" eruit, en `zware_vakken` in `config.toml` uitgelegd. Haal ook de opmerking "Alleen Z1 is gebouwd" uit `config.toml`.
+4. Voeg in `docs/DEMO.md` een korte stap toe: zet Z2 op 0 en weer aan, en laat zien hoe het rooster van een leraar verandert.
+
+**Klaar als:**
+
+- [ ] de README en `config.toml` beschrijven Z1–Z4 zoals ze gebouwd zijn
+- [ ] de demo uit `docs/DEMO.md` werkt van begin tot einde
+- [ ] `pytest` slaagt
+
+**Niet doen:** geen nieuwe zachte regels toevoegen.
+
+**Sprintreview 4 (team):** demo van de vier zachte regels en de meting.
 
 ## Definition of Done en eindcontrole
 
