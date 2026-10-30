@@ -5,7 +5,7 @@ from pathlib import Path
 import streamlit as st
 
 from src import service
-from src.ui import instellingen_zijbalk, zijbalk
+from src.ui import ZACHTE_REGEL_NAMEN, instellingen_zijbalk, zijbalk
 from src.views import SOORTEN, keuzes, rooster_csv, rooster_stijl
 
 st.set_page_config(page_title="Rooster", layout="wide")
@@ -39,19 +39,27 @@ if berekening is not None and not service.is_actueel(berekening, data):
     # de database is veranderd sinds het rekenen (bijvoorbeeld in een ander tabblad)
     st.session_state.pop("berekening", None)
     berekening = None
-    st.info("De gegevens zijn veranderd sinds de laatste berekening. Bereken het rooster opnieuw.")
-berekening = berekening or service.bewaard_rooster(pad, data)
+    st.info(
+        "De gegevens zijn veranderd sinds de laatste berekening. Bereken het rooster opnieuw."
+    )
+berekening = berekening or service.bewaard_rooster(pad, data, instellingen.zware_vakken)
 if berekening is not None:
     resultaat = berekening.resultaat
-    kolommen = st.columns(5)
+    kolommen = st.columns(4)
     kolommen[0].metric("Status", resultaat.status)
     kolommen[1].metric(
         "Oplostijd (s)", "-" if berekening.bewaard else f"{resultaat.oplostijd_s:.1f}"
     )
-    heeft_rooster = bool(resultaat.toewijzingen)  # zonder rooster valt er niets te tellen
-    kolommen[2].metric("Schendingen", len(berekening.schendingen) if heeft_rooster else "-")
+    heeft_rooster = bool(
+        resultaat.toewijzingen
+    )  # zonder rooster valt er niets te tellen
+    kolommen[2].metric(
+        "Schendingen", len(berekening.schendingen) if heeft_rooster else "-"
+    )
     kolommen[3].metric("Strafscore", resultaat.strafscore if heeft_rooster else "-")
-    kolommen[4].metric("Tussenuren klassen", berekening.tussenuren if heeft_rooster else "-")
+    kolommen = st.columns(len(ZACHTE_REGEL_NAMEN))
+    for kolom, (regel, naam) in zip(kolommen, ZACHTE_REGEL_NAMEN.items()):
+        kolom.metric(naam, berekening.tellingen.get(regel, 0) if heeft_rooster else "-")
     for schending in berekening.schendingen:
         st.error(f"{schending.regel}: {schending.tekst}")
     if resultaat.status == "onoplosbaar":

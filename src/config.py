@@ -11,7 +11,7 @@ STANDAARD_CONFIG = Path(__file__).resolve().parent.parent / "config.toml"
 
 
 def laad_instellingen(pad: str | Path = STANDAARD_CONFIG) -> Instellingen:
-    """Lees tijdslimiet, gewichten en zoekgrens; ontbrekende waarden krijgen de standaardwaarde."""
+    """Lees de instellingen; ontbrekende waarden krijgen de standaardwaarde."""
     pad = Path(pad)
     if not pad.exists():
         return Instellingen()
@@ -22,4 +22,5 @@ def laad_instellingen(pad: str | Path = STANDAARD_CONFIG) -> Instellingen:
         float(inhoud.get("tijdslimiet_s", 30)),
         gewichten,
         float(inhoud.get("max_tijd_zoeken_s", 300)),
+        tuple(str(vak) for vak in inhoud.get("zware_vakken", ())),
     )

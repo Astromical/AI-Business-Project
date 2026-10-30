@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import streamlit as st
 
 from src import service
@@ -10,6 +12,14 @@ from src.models import Instellingen
 from src.seed import LABEL
 
 STANDAARD_PAD = "data/rooster.db"
+
+# Naam van elke gebouwde zachte regel, voor de schuifregelaars en de tellingen.
+ZACHTE_REGEL_NAMEN: dict[str, str] = {
+    "Z1": "Tussenuren klassen",
+    "Z2": "Tussenuren leraren",
+    "Z3": "Dubbele vakuren",
+    "Z4": "Zware vakken laatste uur",
+}
 
 
 def _wis_berekening() -> None:
@@ -46,7 +56,7 @@ def zijbalk() -> str:
 
 
 def instellingen_zijbalk() -> Instellingen:
-    """Toon schuifregelaars voor verbetertijd en gewicht van Z1; start vanuit config.toml."""
+    """Toon schuifregelaars voor verbetertijd en de gewichten; start vanuit config.toml."""
     standaard = laad_instellingen()
     with st.sidebar:
         st.header("Instellingen")
@@ -58,13 +68,19 @@ def instellingen_zijbalk() -> Instellingen:
             key="tijdslimiet_s",
             help="Loopt pas zodra er een geldig rooster is gevonden.",
         )
-        z1 = st.slider(
-            "Gewicht tussenuren klassen (Z1)", 0, 20, standaard.gewichten["Z1"], key="gewicht_z1"
-        )
+        gewichten = dict(standaard.gewichten)
+        for regel, naam in ZACHTE_REGEL_NAMEN.items():
+            gewichten[regel] = st.slider(
+                f"Gewicht {naam.lower()} ({regel})",
+                0,
+                20,
+                standaard.gewichten.get(regel, 0),
+                key=f"gewicht_{regel.lower()}",
+            )
+        zwaar = ", ".join(standaard.zware_vakken) or "geen"
+        st.caption(f"Zware vakken (Z4, instelbaar in config.toml): {zwaar}.")
         st.caption(
             f"Zoeken naar een eerste geldig rooster duurt hoogstens "
             f"{standaard.max_tijd_zoeken_s:.0f} seconden (instelbaar in config.toml)."
         )
-    return Instellingen(
-        float(tijdslimiet), {**standaard.gewichten, "Z1": z1}, standaard.max_tijd_zoeken_s
-    )
+    return replace(standaard, tijdslimiet_s=float(tijdslimiet), gewichten=gewichten)

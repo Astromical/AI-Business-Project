@@ -43,7 +43,7 @@ def test_rooster_uit_fase_1_blijft_als_fase_2_niets_vindt(klein_probleem, monkey
         return solver, status
 
     monkeypatch.setattr(solver_module, "_los_op", los_op_met_mislukte_fase_2)
-    resultaat = solve(klein_probleem, Instellingen(10))
+    resultaat = solve(klein_probleem, Instellingen(10, {"Z1": 10}))
     assert resultaat.status == "geldig"
     assert len(resultaat.toewijzingen) == len(klein_probleem.lesuren)
     assert controleer(klein_probleem, resultaat.toewijzingen) == []
@@ -98,7 +98,7 @@ def groot(tmp_path_factory):
 
 
 def test_grote_variant_geeft_binnen_de_limiet_een_werkbaar_rooster(groot):
-    resultaat = solve(groot, Instellingen(30))
+    resultaat = solve(groot, Instellingen(30, {"Z1": 10}))
     print(f"groot: {resultaat.status}, {resultaat.oplostijd_s:.1f} s, strafscore {resultaat.strafscore}")
     assert resultaat.status in ("optimaal", "geldig")
     assert len(resultaat.toewijzingen) == 512

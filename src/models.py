@@ -157,10 +157,11 @@ class Schending:
 
 @dataclass(frozen=True)
 class Instellingen:
-    """Tijd om te verbeteren, gewichten van de zachte regels en de zoekgrens.
+    """Tijd om te verbeteren, gewichten van de zachte regels, de zoekgrens en de zware vakken.
 
     tijdslimiet_s geldt voor fase 2 (verbeteren) en begint pas te lopen zodra er een
     geldig rooster is. max_tijd_zoeken_s is de bovengrens voor fase 1 (zoeken).
+    zware_vakken zijn de vakken die Z4 liever niet in het laatste uur ziet.
     """
 
     tijdslimiet_s: float = 30
@@ -168,3 +169,4 @@ class Instellingen:
         default_factory=lambda: dict(STANDAARD_GEWICHTEN)
     )
     max_tijd_zoeken_s: float = 300
+    zware_vakken: tuple[str, ...] = ()

@@ -409,6 +409,82 @@ Op verzoek van het team: de tijdslimiet geldt alleen voor het verbeteren, niet v
 - Streamlit kan een lopende berekening niet netjes onderbreken; in het slechtste geval wacht de gebruiker tot de zoekgrens (5 minuten).
 - De versnelling uit het plan (lokalen achteraf toewijzen, symmetrie wegnemen) is nog niet gebouwd; die zou het zoeken korter maken.
 
+## Sprint 4
+
+Teamkeuzes (30 oktober 2026): zware vakken voor Z4 = alleen wiskunde; standaardgewichten blijven Z1 = 10, Z2 = 5, Z3 = 5, Z4 = 2.
+
+### S4.1 · Zachte regels generiek maken (30 oktober 2026)
+
+**Bestanden:** `src/solver.py` (tabel `ZACHTE_REGELS`, functie `actieve_regels`, `GEEN_ZACHTE_REGELS` voor alle regels Z1–Z4), `src/uitleg.py` (gebruikt `GEEN_ZACHTE_REGELS` uit `solver.py`), `src/checker.py` (`tel_straf`), nieuw `tests/test_zachte_regels.py`.
+
+**Wat veranderd is:** `bouw_model` bouwt elke regel uit `ZACHTE_REGELS` met gewicht > 0; een regel die niet in de gewichten staat telt als 0. Fase 2 draait zodra minstens één gebouwde regel een gewicht > 0 heeft. `service.py` had geen vaste verwijzing naar Z1 en is niet gewijzigd.
+
+**Testresultaat:** `pytest`: 136 geslaagd, 0 overgeslagen (ongeveer 3 min 20 s). Geen bestaande test aangepast.
+
+**Open punten:** geen.
+
+### S4.2 · Geen tussenuren voor leraren (Z2) (30 oktober 2026)
+
+**Bestanden:** `src/constraints.py` (`z2_tussenuren_leraren`; Z1 en Z2 delen de hulpfunctie `_tussenuren`), `src/solver.py` (Z2 in `ZACHTE_REGELS`), `src/checker.py` (`tel_tussenuren_leraren`, gedeelde `_tel_gaten`, `tel_per_regel`), `src/service.py` (`Berekening.tellingen`), `src/ui.py` (`ZACHTE_REGEL_NAMEN`, schuifregelaar per regel), `pages/2_Rooster.py` (tweede rij met een telling per zachte regel), nieuw `tests/test_z2.py`.
+
+**Aangepaste tests:** `tests/test_z1.py` en `tests/test_twee_fases.py` geven nu expliciet `{"Z1": 10}` mee waar ze alleen Z1 testen (met de standaardgewichten telt Z2 mee). `tests/test_service.py` zet in de zijbalktest ook Z2 op 0 voordat het strafscore 0 verwacht. De verwachtingen zelf zijn niet verzwakt.
+
+**Testresultaat:** `pytest`: 141 geslaagd, 0 overgeslagen (ongeveer 4 min 20 s).
+
+**Gemeten op de voorbeelddata** (verbetertijd 30 s):
+
+- tussenuren leraren zonder Z2 (alleen Z1): 40
+- met Z1 en Z2: 0 tussenuren leraren, 0 tussenuren klassen, status `optimaal` na 9,8 s (zoeken 3,4 s)
+- grote variant met alleen Z1, ter vergelijking: `geldig`, 54,4 s, strafscore 640
+
+**Open punten:** de grote variant met Z1 en Z2 samen is nog niet gemeten; dat gebeurt in S4.5.
+
+### S4.3 · Vak niet twee keer op één dag (Z3) (30 oktober 2026)
+
+**Bestanden:** `src/constraints.py` (`z3_vak_een_keer_per_dag`: per klas, vak en dag een `IntVar` gelijk aan `max(0, n − 1)` via `AddMaxEquality`; groepen met maar één lesuur per week krijgen geen variabele), `src/solver.py` (Z3 in `ZACHTE_REGELS`), `src/checker.py` (`tel_dubbele_vakken`, Z3 in `tel_per_regel`), `src/ui.py` (schuifregelaar en telling "Dubbele vakuren"), nieuw `tests/test_z3.py`.
+
+**Aangepaste tests:** `tests/test_z1.py::test_z1_kiest_het_rooster_zonder_tussenuur` geeft nu `{"Z1": 10}` mee (twee uur hetzelfde vak op één dag is daar onvermijdelijk, dus Z3 gaf straf 5). De zijbalktest in `tests/test_service.py` zet nu alle schuifregelaars uit `ZACHTE_REGEL_NAMEN` op 0.
+
+**Testresultaat:** `pytest`: 146 tests; in de volledige run faalde alleen de hierboven aangepaste Z1-test, die daarna apart slaagt (7 van 7 in `tests/test_z1.py`).
+
+**Gemeten tijdens de testrun:** voorbeelddata met Z1 en Z2 (Z3 uit): `optimaal` in 11,4 s; grote variant met alleen Z1: `geldig`, 47,2 s, strafscore 640.
+
+**Open punten:** de voorbeelddata met alle regels samen wordt gemeten in S4.5.
+
+### S4.4 · Zware vakken niet in het laatste uur (Z4) (30 oktober 2026)
+
+**Bestanden:** `config.toml` (`zware_vakken = ["wiskunde"]`, teamkeuze), `src/models.py` (`Instellingen.zware_vakken`, standaard leeg), `src/config.py` (leest de lijst), `src/constraints.py` (`z4_zware_vakken_laatste_uur`: de x-variabelen van zware vakken in het laatste uur van hun dag, zonder hulpvariabelen), `src/solver.py` (Z4 in `ZACHTE_REGELS`; `bouw_model`, `_verbeter` en `waardeer` geven de zware vakken door), `src/checker.py` (`tel_zware_laatste_uren`, Z4 in `tel_per_regel` en `tel_straf`), `src/service.py` en `pages/2_Rooster.py` (zware vakken mee voor de telling, ook bij een bewaard rooster), `src/ui.py` (schuifregelaar Z4 en de lijst zware vakken als tekst), `src/cli.py` (neemt de zware vakken uit `config.toml` over), nieuw `tests/test_z4.py`.
+
+**Keuzes:** het laatste uur is per dag het hoogste uur in de tijdslots. Vaknamen worden zonder onderscheid tussen hoofdletters en kleine letters vergeleken ("Wiskunde" telt als "wiskunde"). Het schema is niet aangepast.
+
+**Testresultaat:** `pytest`: 153 geslaagd, 0 overgeslagen (ongeveer 4 min 40 s). Geen bestaande test aangepast.
+
+**Open punten:** de lijst zware vakken is in de app alleen te lezen, niet te bewerken (zoals gepland).
+
+### S4.5 · Meting, documentatie en demo (30 oktober 2026)
+
+**Bestanden:** `README.md` (tabel met Z1–Z4, `zware_vakken`, nieuwe metingen, testduur, beperkingen), `config.toml` (opmerking "Alleen Z1 is gebouwd" vervangen door een korte uitleg van Z1–Z4), `docs/DEMO.md` (stap 3 bijgewerkt, nieuwe optionele stap 5b met Z2).
+
+**Gemeten** met `config.toml` (verbetertijd 30 s, gewichten Z1 = 10, Z2 = 5, Z3 = 5, Z4 = 2, zware vakken: wiskunde):
+
+| Data | Status | Zoeken | Totaal | Strafscore | Z1 | Z2 | Z3 | Z4 | Checker = solver | Schendingen |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| voorbeeld (run 1) | `optimaal` | 3,3 s | 17,5 s | 0 | 0 | 0 | 0 | 0 | ja | 0 |
+| voorbeeld (run 2) | `optimaal` | 3,3 s | 14,5 s | 0 | 0 | 0 | 0 | 0 | ja | 0 |
+| groot | `geldig` | 16,6 s | 47,0 s | 2662 | 88 | 281 | 71 | 11 | ja | 0 |
+
+(Z1–Z4 zijn aantallen, geen strafpunten.) De voorbeelddata blijft binnen 30 seconden verbetertijd `optimaal`; de standaardgewichten zijn niet aangepast.
+
+**Demo:** headless doorlopen met Streamlit `AppTest` (stappen 2, 3, 5b en 7): stap 3 gaf `optimaal`, 0 schendingen en alle tellingen 0 (20,5 s); met Z2 = 0 waren er 50 tussenuren voor leraren, met Z2 = 5 weer 0; het onmogelijke voorbeeld toont de melding over klas 1A en schakelt de knop uit, zonder fout.
+
+**Testresultaat:** `pytest`: 153 geslaagd, 0 overgeslagen (ongeveer 5 min).
+
+**Open punten:**
+
+- De demo moet nog één keer met de hand in de browser doorlopen worden (uiterlijk van de tweede rij met tellingen en de schuifregelaars).
+- Op de grote variant zijn er na 30 s verbeteren nog veel strafpunten, vooral tussenuren van leraren; meer verbetertijd helpt, maar dat is niet opnieuw gemeten met alle regels aan.
+- Sprintreview 4 en de review per stap door een teamlid zijn aan het team.
+
 ## Geblokkeerd
 
 Niets.

@@ -90,22 +90,90 @@ def _reif_of(model: cp_model.CpModel, literals: list[cp_model.IntVar]) -> cp_mod
 def z1_tussenuren_klassen(
     model: cp_model.CpModel, x: Variabelen, data: ProbleemData
 ) -> list[cp_model.IntVar]:
-    """Z1: geef een strafvariabele per tussenuur van een klas.
+    """Z1: geef een strafvariabele per tussenuur van een klas."""
+    return _tussenuren(model, x, data, lambda uur: uur.klas, data.klassen)
+
+
+def z2_tussenuren_leraren(
+    model: cp_model.CpModel, x: Variabelen, data: ProbleemData
+) -> list[cp_model.IntVar]:
+    """Z2: geef een strafvariabele per tussenuur van een leraar."""
+    leraren = tuple(leraar.id for leraar in data.leraren)
+    return _tussenuren(model, x, data, lambda uur: uur.leraar_id, leraren)
+
+
+def z3_vak_een_keer_per_dag(
+    model: cp_model.CpModel, x: Variabelen, data: ProbleemData
+) -> list[cp_model.IntVar]:
+    """Z3: per klas, vak en dag een straf van max(0, n - 1) voor n lesuren van dat vak.
+
+    De straf is met AddMaxEquality exact gelijk aan max(0, n - 1), niet alleen een ondergrens.
+    """
+    vak = [(uur.klas, uur.vak) for uur in data.lesuren]
+    totaal: dict[tuple[str, str], int] = defaultdict(int)
+    for sleutel in vak:
+        totaal[sleutel] += 1
+    dag = {slot.id: slot.dag for slot in data.tijdslots}
+    groepen = _groepeer(x, lambda l, s, r: (vak[l], dag[s]))
+    straf: list[cp_model.IntVar] = []
+    for ((klas, naam), d), vars_ in groepen.items():
+        n_max = totaal[klas, naam]
+        if n_max < 2:  # één lesuur per week kan nooit dubbel staan
+            continue
+        n = model.NewIntVar(0, n_max, f"n_{klas}_{naam}_{d}")
+        model.Add(n == sum(vars_))
+        dubbel = model.NewIntVar(0, n_max - 1, f"dubbel_{klas}_{naam}_{d}")
+        model.AddMaxEquality(dubbel, [n - 1, 0])
+        straf.append(dubbel)
+    return straf
+
+
+def z4_zware_vakken_laatste_uur(
+    model: cp_model.CpModel,
+    x: Variabelen,
+    data: ProbleemData,
+    zware_vakken: tuple[str, ...] = (),
+) -> list[cp_model.IntVar]:
+    """Z4: de x-variabelen van zware vakken in het laatste uur van een dag.
+
+    Het laatste uur is per dag het hoogste uur in de tijdslots, zodat een kortere dag
+    (bijvoorbeeld woensdag) meetelt met zijn eigen laatste uur.
+    """
+    zwaar = {vak.lower() for vak in zware_vakken}
+    laatste: dict[str, int] = {}
+    for slot in data.tijdslots:
+        laatste[slot.dag] = max(laatste.get(slot.dag, 0), slot.uur)
+    laatste_slots = {slot.id for slot in data.tijdslots if slot.uur == laatste[slot.dag]}
+    return [
+        var
+        for (l, s, r), var in x.items()
+        if s in laatste_slots and data.lesuren[l].vak.lower() in zwaar
+    ]
+
+
+def _tussenuren(
+    model: cp_model.CpModel,
+    x: Variabelen,
+    data: ProbleemData,
+    groep_van: Callable[[Lesuur], str],
+    groepen: tuple[str, ...],
+) -> list[cp_model.IntVar]:
+    """Strafvariabelen voor de tussenuren per groep (klas of leraar) en dag.
 
     Een tussenuur is een vrij uur met eerder en later die dag nog een les. Alle
     hulpvariabelen zijn in beide richtingen gekoppeld, dus een strafvariabele is
     precies dan 1 als er echt een tussenuur is.
     """
-    klas = [uur.klas for uur in data.lesuren]
-    per_klas_slot = _groepeer(x, lambda l, s, r: (klas[l], s))
+    groep = [groep_van(uur) for uur in data.lesuren]
+    per_groep_slot = _groepeer(x, lambda l, s, r: (groep[l], s))
     straf: list[cp_model.IntVar] = []
-    for k in data.klassen:
+    for g in groepen:
         for dag in data.dagen:
             slots = sorted((s for s in data.tijdslots if s.dag == dag), key=lambda s: s.uur)
             bezet = []
             for slot in slots:
-                b = model.NewBoolVar(f"bezet_{k}_{slot.id}")
-                model.Add(sum(per_klas_slot.get((k, slot.id), [])) == b)
+                b = model.NewBoolVar(f"bezet_{g}_{slot.id}")
+                model.Add(sum(per_groep_slot.get((g, slot.id), [])) == b)
                 bezet.append(b)
             straf += _tussenuren_van_dag(model, bezet)
     return straf

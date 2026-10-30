@@ -6,6 +6,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src import service
+from src.ui import ZACHTE_REGEL_NAMEN
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -93,7 +94,8 @@ def test_zijbalk_gewicht_verandert_resultaat(pad):
     at = next(b for b in at.button if b.label == "Rooster berekenen").click().run()
     met = {m.label: m.value for m in at.metric}
     assert met["Tussenuren klassen"] == "0"
-    at.slider(key="gewicht_z1").set_value(0)
+    for regel in ZACHTE_REGEL_NAMEN:  # alle zachte regels uit: strafscore 0
+        at.slider(key=f"gewicht_{regel.lower()}").set_value(0)
     at = next(b for b in at.run().button if b.label == "Rooster berekenen").click().run()
     zonder = {m.label: m.value for m in at.metric}
     assert int(zonder["Tussenuren klassen"]) > 0

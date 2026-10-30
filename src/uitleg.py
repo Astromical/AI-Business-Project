@@ -11,11 +11,9 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from src.models import Instellingen, Leraar, ProbleemData
-from src.solver import solve
+from src.solver import GEEN_ZACHTE_REGELS, solve
 
 Versoepeling = tuple[str, str]  # (regel, sleutel): ("H6", leraar_id), ("H7", leraar_id), ("H5", type)
-
-GEEN_ZACHTE_REGELS: dict[str, int] = {"Z1": 0}
 
 
 @dataclass(frozen=True)

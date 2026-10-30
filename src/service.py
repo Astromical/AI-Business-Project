@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from src.checker import controleer, tel_tussenuren
+from src.checker import controleer, tel_per_regel, tel_tussenuren
 from src.db import bewaar_rooster, laad_rooster, leeg_database, maak_schema, verbind
 from src.loader import laad_probleem, valideer
 from src.models import (
@@ -32,6 +32,7 @@ class Berekening:
     bewaard: bool = False  # True als het rooster uit de database komt
     uitleg: tuple[str, ...] = ()  # waarom er geen rooster is (alleen bij 'onoplosbaar')
     data: ProbleemData | None = None  # de gegevens waarop het rooster berekend is
+    tellingen: dict[str, int] = field(default_factory=dict)  # aantal per zachte regel
 
 
 def is_actueel(berekening: Berekening, data: ProbleemData) -> bool:
@@ -100,7 +101,11 @@ def bereken(data: ProbleemData, instellingen: Instellingen | None = None) -> Ber
     if resultaat.status == "onoplosbaar":
         tijdslimiet = min(10.0, (instellingen or Instellingen()).tijdslimiet_s)
         uitleg = verklaar(data, tijdslimiet).teksten
-    return Berekening(resultaat, schendingen, tussenuren, uitleg=uitleg, data=data)
+    zware_vakken = (instellingen or Instellingen()).zware_vakken
+    tellingen = tel_per_regel(data, resultaat.toewijzingen, zware_vakken)
+    return Berekening(
+        resultaat, schendingen, tussenuren, uitleg=uitleg, data=data, tellingen=tellingen
+    )
 
 
 def bewaar(pad: str | Path, toewijzingen: tuple[Toewijzing, ...]) -> None:
@@ -112,7 +117,9 @@ def bewaar(pad: str | Path, toewijzingen: tuple[Toewijzing, ...]) -> None:
         con.close()
 
 
-def bewaard_rooster(pad: str | Path, data: ProbleemData) -> Berekening | None:
+def bewaard_rooster(
+    pad: str | Path, data: ProbleemData, zware_vakken: tuple[str, ...] = ()
+) -> Berekening | None:
     """Het bewaarde rooster met controle, of None als er geen is."""
     con = open_database(pad)
     try:
@@ -124,5 +131,10 @@ def bewaard_rooster(pad: str | Path, data: ProbleemData) -> Berekening | None:
     schendingen = tuple(controleer(data, toewijzingen))
     tussenuren = sum(tel_tussenuren(data, toewijzingen).values())
     return Berekening(
-        Resultaat("geldig", toewijzingen, 0.0), schendingen, tussenuren, True, data=data
+        Resultaat("geldig", toewijzingen, 0.0),
+        schendingen,
+        tussenuren,
+        True,
+        data=data,
+        tellingen=tel_per_regel(data, toewijzingen, zware_vakken),
     )

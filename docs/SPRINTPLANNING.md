@@ -32,8 +32,9 @@ In 3 weken een werkend prototype dat binnen 30 seconden een geldig weekrooster b
 | 1 | De solver werkt in de terminal | 14 | S1.1 – S1.5 | `python -m src.cli seed` en `solve` live |
 | 2 | Alle harde regels en een app in de browser | 14 | S2.1 – S2.5 | Streamlit-app, checker met 0 schendingen |
 | 3 | Een beter rooster en de eindpresentatie | 18 | S3.1 – S3.6 | Eindpresentatie aan de project-eigenaar |
+| 4 | Meer zachte regels (Z2–Z4) | 12 | S4.1 – S4.5 | Gewichten in de zijbalk verschuiven en het rooster zien veranderen |
 
-Samen 46 story points. Werk de sessies strikt in volgorde af; de status per sessie houdt `docs/PLAN.md` bij.
+Samen 58 story points (46 voor sprint 1–3). Werk de sessies strikt in volgorde af; de status per sessie houdt `docs/PLAN.md` bij.
 
 **Modules en wie wie gebruikt:**
 
@@ -388,7 +389,7 @@ def bewaar_wijzigingen(con: sqlite3.Connection, tabel: str,
 | --- | --- |
 | **Must** | T1 Projectopzet · T2 Domeinmodel · T3 Schema + voorbeelddata · T4 Loader + validatie · T5 Testopzet · T6 Harde regels H1–H4 · T7 Lokaaltype en beschikbaarheid · T9 Roostercontrole · T10 Laden en oplossen · T11 Roosterweergave · T18 Documentatie en demo |
 | **Should** | T8 Max. uren per dag · T12 Geen tussenuren klassen · T13 Instellingen · T14 Opslaan en export · T15 Uitleg onoplosbaar · T19 Beheerpagina *(nieuw t.o.v. de presentatie)* |
-| **Could** | T16 Overige zachte regels (Z2–Z4) · T17 Schaaltest met 20 klassen · kleur per vak · export naar PDF · CSV-import naar SQLite |
+| **Could** | T16 Overige zachte regels (Z2–Z4) *(ingepland in sprint 4)* · T17 Schaaltest met 20 klassen · kleur per vak · export naar PDF · CSV-import naar SQLite |
 | **Won't (nu)** | inloggen en rollen · serverdatabase · herplannen na ziekte · keuzevakken over klassen · webbackend (FastAPI) |
 
 Could-taken komen pas aan bod als alle Must- en Should-sessies klaar zijn, en dan alleen na een teambeslissing en een eigen sessie in `PLAN.md`.
@@ -412,4 +413,5 @@ Werk de presentatie hierop bij:
 - **T19 beheerpagina** (Should, 3 SP) is nieuw. Sprint 3 telt daardoor 18 SP in plaats van 15, het totaal 46 in plaats van 43.
 - **Plotly** staat in de architectuurschets, maar wordt niet gebruikt: de weergave gebeurt met pandas Styler. Plotly staat niet in `requirements.txt`.
 - **T17 schaaltest** (Could) heeft nog geen sessie in `PLAN.md`.
+- **T16 overige zachte regels** (Could, 12 SP) is op 30 oktober 2026 ingepland als sprint 4 (S4.1–S4.5). De sessies staan alleen in `PLAN.md`; dit document heeft voor sprint 4 geen eigen contracten.
 - **"Regels aan en uit zetten"** geldt alleen voor zachte regels, via gewicht 0. Harde regels staan altijd aan.
