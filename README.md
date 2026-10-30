@@ -33,7 +33,7 @@ python -m src.cli check                     # berekenen en onafhankelijk control
 ## De twee pagina's
 
 - **Gegevens**: dagen en uren per dag instellen, en leraren, lokalen, onbeschikbaarheid en lessen invullen of aanpassen. Bij het opslaan wordt alleen gewijzigd wat de gebruiker echt aanpast; foute invoer geeft een melding en laat de database ongewijzigd. Tijdslots opnieuw aanmaken wist de onbeschikbaarheid en het bewaarde rooster (de app waarschuwt eerst).
-- **Rooster**: toont de aantallen en de meldingen van de validatie, berekent het rooster en toont status, oplostijd, schendingen, strafscore en tussenuren. Het rooster is te bekijken per klas, per leraar en per lokaal, op te slaan in de database en te downloaden als CSV. Is er geen rooster mogelijk, dan staat er een uitleg bij. De tijd om te verbeteren en het gewicht van de zachte regel stel je in de zijbalk in (standaardwaarden in `config.toml`).
+- **Rooster**: toont de aantallen en de meldingen van de validatie, berekent het rooster en toont status, oplostijd, schendingen, strafscore en per zachte regel het aantal (tussenuren klassen, tussenuren leraren, dubbele vakuren, zware vakken in het laatste uur). Het rooster is te bekijken per klas, per leraar en per lokaal, op te slaan in de database en te downloaden als CSV. Is er geen rooster mogelijk, dan staat er een uitleg bij. De tijd om te verbeteren en de gewichten van de zachte regels stel je in de zijbalk in (standaardwaarden in `config.toml`).
 
 ## Regels
 
@@ -49,32 +49,36 @@ python -m src.cli check                     # berekenen en onafhankelijk control
 | H6 | Een leraar staat niet ingepland op een onbeschikbaar tijdslot |
 | H7 | Een leraar geeft per dag niet meer dan zijn maximum |
 
-**Zachte regel** (de solver minimaliseert de strafpunten):
+**Zachte regels** (de solver minimaliseert de som van gewicht × aantal):
 
-| Nr | Regel | Standaardgewicht |
-| --- | --- | --- |
-| Z1 | Geen tussenuren voor klassen | 10 |
+| Nr | Regel | Wat telt als 1 strafpunt × gewicht | Standaardgewicht |
+| --- | --- | --- | --- |
+| Z1 | Geen tussenuren voor klassen | een vrij uur van een klas met eerder en later die dag nog een les | 10 |
+| Z2 | Geen tussenuren voor leraren | hetzelfde, voor een leraar | 5 |
+| Z3 | Hetzelfde vak niet twee keer op één dag | elk tweede, derde, ... lesuur van een vak voor een klas op dezelfde dag | 5 |
+| Z4 | Zware vakken liever niet in het laatste uur | een lesuur van een zwaar vak in het laatste uur van die dag | 2 |
 
-Gewicht 0 schakelt Z1 uit. Z2 tot en met Z4 uit het plan zijn niet gebouwd.
+Gewicht 0 schakelt een regel uit. Welke vakken "zwaar" zijn, staat in `config.toml` onder `zware_vakken` (standaard alleen wiskunde; hoofdletters tellen niet). Het laatste uur is per dag het hoogste uur, dus een kortere dag heeft een eigen laatste uur. De checker telt elke zachte regel opnieuw na, zonder OR-Tools, en komt op dezelfde strafpunten uit als de solver.
 
 ## Resultaat op de voorbeelddata
 
-6 klassen, 10 leraren, 7 lokalen, 30 tijdslots en 144 lesuren, gemeten op een gewone laptop:
+6 klassen, 10 leraren, 7 lokalen, 30 tijdslots en 144 lesuren, gemeten op een gewone laptop met alle zachte regels op hun standaardgewicht:
 
-- oplostijd: ongeveer 7,5 seconden voor beide fases samen, status `optimaal` (het optimum is al gevonden voor de 30 seconden verbetertijd om zijn)
-- strafscore: 0 (geen enkel tussenuur voor een klas); zonder Z1 telt een willekeurig geldig rooster ongeveer 20 tussenuren
+- oplostijd: 15 à 20 seconden voor beide fases samen (zoeken ongeveer 3 s), status `optimaal`: het optimum is gevonden voor de 30 seconden verbetertijd om zijn
+- strafscore: 0, dus geen tussenuren voor klassen of leraren, geen vak twee keer op een dag en geen wiskunde in het laatste uur
+- ter vergelijking: zonder Z1 heeft een willekeurig geldig rooster ongeveer 20 tussenuren voor klassen, en met alleen Z1 hebben de leraren samen ongeveer 40 tussenuren
 - schendingen volgens de checker: 0
 
 ## Hoe de solver rekent: twee fases
 
 1. **Fase 1 (zoeken)** zoekt alleen een rooster dat alle harde regels H1–H7 haalt, zonder naar tussenuren te kijken. Dat duurt zo lang als nodig, tot hoogstens `max_tijd_zoeken_s` (standaard 300 seconden, in `config.toml`).
-2. **Fase 2 (verbeteren)** begint pas als er een geldig rooster is, vertrekt van dat rooster en vermindert de tussenuren (Z1). De tijdslimiet uit de zijbalk (`tijdslimiet_s`, standaard 30 seconden) geldt alleen voor deze fase.
+2. **Fase 2 (verbeteren)** begint pas als er een geldig rooster is, vertrekt van dat rooster en vermindert de strafpunten van de zachte regels Z1–Z4. De tijdslimiet uit de zijbalk (`tijdslimiet_s`, standaard 30 seconden) geldt alleen voor deze fase.
 
 Zo is er altijd een werkbaar rooster zodra fase 1 er één vindt; fase 2 kan het alleen beter maken. Krijgt fase 2 niets beters, dan blijft het rooster uit fase 1 staan (status `geldig`). Alleen als fase 1 binnen de zoekgrens niets vindt, is er geen rooster. De app toont hoe lang zoeken en verbeteren elk duurden. De totale rekentijd is dus zoeken plus verbeteren en kan langer zijn dan de tijdslimiet.
 
 ## Grote variant
 
-`--variant groot` (in de app: **Groot voorbeeld laden (traag)**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten: zoeken naar een geldig rooster duurt ongeveer 15 seconden; daarna verbetert de solver 30 seconden, dus in totaal ongeveer 45 seconden. Het resultaat is een werkbaar rooster met status `geldig` en nog tussenuren (bijvoorbeeld strafscore 880, het verschilt per run). Met meer verbetertijd in de zijbalk worden dat er minder; in een eerdere meting met 90 seconden was het rooster na ongeveer 54 seconden optimaal (0 tussenuren). Handig om te laten zien wat de verbetertijd doet.
+`--variant groot` (in de app: **Groot voorbeeld laden (traag)**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten met alle zachte regels op hun standaardgewicht: zoeken naar een geldig rooster duurt ongeveer 15 seconden; daarna verbetert de solver 30 seconden, dus in totaal ongeveer 45 seconden. Het resultaat is een werkbaar rooster met status `geldig` en nog strafpunten (in één meting 2662: 88 tussenuren voor klassen, 281 voor leraren, 71 dubbele vakuren en 11 keer wiskunde in het laatste uur; het verschilt per run). Met meer verbetertijd in de zijbalk worden dat er minder; in een eerdere meting met alleen Z1 en 90 seconden was het rooster na ongeveer 54 seconden optimaal (0 tussenuren). Handig om te laten zien wat de verbetertijd doet.
 
 ## Tests
 
@@ -82,13 +86,13 @@ Zo is er altijd een werkbaar rooster zodra fase 1 er één vindt; fase 2 kan het
 pytest
 ```
 
-De volledige testsuite duurt ongeveer anderhalve minuut, omdat een deel van de tests de solver op de voorbeelddata draait.
+De volledige testsuite duurt ongeveer vijf minuten, omdat een deel van de tests de solver op de voorbeelddata en de grote variant draait.
 
 ## Bekende beperkingen
 
 - Een lesuur is altijd één uur; er zijn geen lessen van twee uur.
 - Geen keuzevakken over meerdere klassen, geen lokaalcapaciteit en klasgrootte, geen herplannen na ziekte.
 - Geen inloggen en geen serverdatabase: het is één SQLite-bestand voor één gebruiker.
-- Alleen de zachte regel Z1 (tussenuren van klassen) is gebouwd.
+- De lijst zware vakken (Z4) staat alleen in `config.toml`; de app toont ze, maar je kunt ze daar niet wijzigen.
 - De uitleg bij een onoplosbaar rooster kan versoepeling van H5, H6 en H7 per leraar of lokaaltype aanwijzen; een oorzaak in H1 tot en met H4 (te veel lessen tegelijk) krijgt alleen een algemene tekst. Bij grote datasets kan die analyse enkele tientallen seconden duren.
 - De gegevens in `src/seed.py` zijn verzonnen voorbeelddata.

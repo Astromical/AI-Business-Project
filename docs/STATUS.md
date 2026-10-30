@@ -461,6 +461,30 @@ Teamkeuzes (30 oktober 2026): zware vakken voor Z4 = alleen wiskunde; standaardg
 
 **Open punten:** de lijst zware vakken is in de app alleen te lezen, niet te bewerken (zoals gepland).
 
+### S4.5 · Meting, documentatie en demo (30 oktober 2026)
+
+**Bestanden:** `README.md` (tabel met Z1–Z4, `zware_vakken`, nieuwe metingen, testduur, beperkingen), `config.toml` (opmerking "Alleen Z1 is gebouwd" vervangen door een korte uitleg van Z1–Z4), `docs/DEMO.md` (stap 3 bijgewerkt, nieuwe optionele stap 5b met Z2).
+
+**Gemeten** met `config.toml` (verbetertijd 30 s, gewichten Z1 = 10, Z2 = 5, Z3 = 5, Z4 = 2, zware vakken: wiskunde):
+
+| Data | Status | Zoeken | Totaal | Strafscore | Z1 | Z2 | Z3 | Z4 | Checker = solver | Schendingen |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| voorbeeld (run 1) | `optimaal` | 3,3 s | 17,5 s | 0 | 0 | 0 | 0 | 0 | ja | 0 |
+| voorbeeld (run 2) | `optimaal` | 3,3 s | 14,5 s | 0 | 0 | 0 | 0 | 0 | ja | 0 |
+| groot | `geldig` | 16,6 s | 47,0 s | 2662 | 88 | 281 | 71 | 11 | ja | 0 |
+
+(Z1–Z4 zijn aantallen, geen strafpunten.) De voorbeelddata blijft binnen 30 seconden verbetertijd `optimaal`; de standaardgewichten zijn niet aangepast.
+
+**Demo:** headless doorlopen met Streamlit `AppTest` (stappen 2, 3, 5b en 7): stap 3 gaf `optimaal`, 0 schendingen en alle tellingen 0 (20,5 s); met Z2 = 0 waren er 50 tussenuren voor leraren, met Z2 = 5 weer 0; het onmogelijke voorbeeld toont de melding over klas 1A en schakelt de knop uit, zonder fout.
+
+**Testresultaat:** `pytest`: 153 geslaagd, 0 overgeslagen (ongeveer 5 min).
+
+**Open punten:**
+
+- De demo moet nog één keer met de hand in de browser doorlopen worden (uiterlijk van de tweede rij met tellingen en de schuifregelaars).
+- Op de grote variant zijn er na 30 s verbeteren nog veel strafpunten, vooral tussenuren van leraren; meer verbetertijd helpt, maar dat is niet opnieuw gemeten met alle regels aan.
+- Sprintreview 4 en de review per stap door een teamlid zijn aan het team.
+
 ## Geblokkeerd
 
 Niets.
