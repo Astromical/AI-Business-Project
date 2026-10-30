@@ -22,6 +22,16 @@ streamlit run app.py
 
 De app opent in de browser. Kies in de zijbalk **Voorbeelddata laden** (of vul zelf gegevens in op de pagina Gegevens) en ga naar de pagina **Rooster**. De database staat standaard in `data/rooster.db`; die wordt aangemaakt en zit niet in git.
 
+### Met Docker
+
+Vereist: Docker met Docker Compose. Python hoeft dan niet lokaal geïnstalleerd te zijn.
+
+```bash
+docker compose up -d --build
+```
+
+De app draait daarna op poort 8501 (`http://<server>:8501`). De database staat in het volume `rooster-data` en blijft bewaard bij herstarten of een nieuwe build. Stoppen met `docker compose down`; `docker compose down -v` wist ook de database. De terminalcommando's hieronder werken ook in de container, bijvoorbeeld `docker compose exec app python -m src.cli seed`.
+
 Zonder browser kan het ook in de terminal:
 
 ```bash
