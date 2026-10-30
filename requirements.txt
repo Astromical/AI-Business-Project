@@ -3,3 +3,5 @@ pandas
 jinja2
 streamlit
 pytest
+openpyxl
+mcp>=2

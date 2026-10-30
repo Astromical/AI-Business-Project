@@ -106,6 +106,23 @@ Zo is er altijd een werkbaar rooster zodra fase 1 er één vindt; fase 2 kan het
 
 `--variant groot` (in de app: **Groot voorbeeld laden (traag)**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten met alle zachte regels op hun standaardgewicht: zoeken naar een geldig rooster duurt ongeveer 15 seconden; daarna verbetert de solver 30 seconden, dus in totaal ongeveer 45 seconden. Het resultaat is een werkbaar rooster met status `geldig` en nog strafpunten (in één meting 2662: 88 tussenuren voor klassen, 281 voor leraren, 71 dubbele vakuren en 11 keer wiskunde in het laatste uur; het verschilt per run). Met meer verbetertijd in de zijbalk worden dat er minder; in een eerdere meting met alleen Z1 en 90 seconden was het rooster na ongeveer 54 seconden optimaal (0 tussenuren). Handig om te laten zien wat de verbetertijd doet.
 
+## Roosters omzetten (MCP)
+
+`mcp_server.py` is een MCP-server die roosters en lesgegevens omzet naar één vast formaat: `klas, vak, leraar, uren_per_week, soort_lokaal`. Claude Code vindt de server via `.mcp.json`.
+
+| Tool | Wat het doet |
+| --- | --- |
+| `formaat` | Toont het doelformaat en de kolomnamen die vanzelf herkend worden |
+| `bekijk_bestand` | Toont soort bestand, kolommen en voorbeeldrijen |
+| `converteer_bestand` | Zet CSV, TSV, Excel (.xlsx), JSON of WebUntis-JSON om, eventueel met een eigen kolomkoppeling |
+| `converteer_rijen` | Controleert rijen die de AI-assistent zelf uit een PDF, foto of tekst heeft gehaald |
+
+Het tijdstip van een les vervalt, want dat kiest de solver. Het aantal uren blijft nodig: dat komt uit een urenkolom of wordt opgeteld uit de start- en eindtijden. Wat niet past, zoals gedeelde lessen of overlappende blokken, wordt gemeld en niet stilletjes aangepast.
+
+Let op: de assistent ziet de inhoud van wat je omzet. Zet echte namen dus alleen om als dat is toegestaan, en zet echte schooldata niet in git.
+
+De app kan het CSV-bestand nog niet zelf inlezen; daar is nog geen uploadfunctie voor.
+
 ## Tests
 
 ```bash

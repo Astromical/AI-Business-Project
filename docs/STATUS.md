@@ -524,6 +524,23 @@ Op verzoek van het team, buiten de stappen van PLAN.md. Inloggen staat in PLAN.m
 - Geen blokkering na foute pogingen, geen HTTPS en geen wachtwoordherstel voor de enige beheerder. Na vernieuwen van de pagina log je opnieuw in.
 - Een gebruiker kan het eigen wachtwoord niet zelf wijzigen; dat doet de beheerder.
 
+### Roosters omzetten met MCP (30 oktober 2026)
+
+Op verzoek van het team, buiten de stappen van PLAN.md, op branch `feature/conversie` (vanaf `main`). Alleen omzetten: de app zelf is niet gewijzigd.
+
+**Bestanden:** nieuw: `src/conversie.py`, `mcp_server.py`, `.mcp.json`, `tests/test_conversie.py`. Gewijzigd: `requirements.txt` (`openpyxl`, `mcp>=2`), `README.md`.
+
+**Wat er gebouwd is:** omzetten naar `klas, vak, leraar, uren_per_week, soort_lokaal` vanuit CSV, TSV, Excel, JSON en WebUntis-JSON, met de MCP-tools `formaat`, `bekijk_bestand`, `converteer_bestand` en `converteer_rijen`. De laatste controleert rijen die een AI-assistent uit bijvoorbeeld een PDF haalt. Uren worden uit de duur van blokken opgeteld; wat niet past, wordt gemeld.
+
+**Testresultaat:** `tests/test_conversie.py`: 35 geslaagd, met verzonnen gegevens. De MCP is getest via een echte stdio-verbinding en op één echte WebUntis-export; die export staat niet in de repo. Geen bestaand bestand onder `src/`, `pages/` of `tests/` is gewijzigd, dus de volledige suite is niet opnieuw gedraaid.
+
+**Open punten:**
+
+- De app kan de CSV nog niet inlezen; er is geen uploadfunctie.
+- `.mcp.json` is niet getest vanuit een nieuwe Claude Code-sessie.
+- Echte namen gaan via de MCP naar de AI-assistent; het team moet afspreken of dat mag.
+- Gedeelde lessen, blokken en parallelle lessen passen niet in het model en worden alleen gemeld.
+
 ## Geblokkeerd
 
 Niets.
