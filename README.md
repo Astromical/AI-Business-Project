@@ -64,7 +64,7 @@ Gewicht 0 schakelt een regel uit. Welke vakken "zwaar" zijn, staat in `config.to
 
 6 klassen, 10 leraren, 7 lokalen, 30 tijdslots en 144 lesuren, gemeten op een gewone laptop met alle zachte regels op hun standaardgewicht:
 
-- oplostijd: 15 à 20 seconden voor beide fases samen (zoeken ongeveer 3 s), status `optimaal`: het optimum is gevonden voor de 30 seconden verbetertijd om zijn
+- oplostijd: ongeveer 14 seconden voor beide fases samen (zoeken minder dan 1 s), status `optimaal`: het optimum is gevonden voor de 30 seconden verbetertijd om zijn
 - strafscore: 0, dus geen tussenuren voor klassen of leraren, geen vak twee keer op een dag en geen wiskunde in het laatste uur
 - ter vergelijking: zonder Z1 heeft een willekeurig geldig rooster ongeveer 20 tussenuren voor klassen, en met alleen Z1 hebben de leraren samen ongeveer 40 tussenuren
 - schendingen volgens de checker: 0
@@ -76,9 +76,15 @@ Gewicht 0 schakelt een regel uit. Welke vakken "zwaar" zijn, staat in `config.to
 
 Zo is er altijd een werkbaar rooster zodra fase 1 er één vindt; fase 2 kan het alleen beter maken. Krijgt fase 2 niets beters, dan blijft het rooster uit fase 1 staan (status `geldig`). Alleen als fase 1 binnen de zoekgrens niets vindt, is er geen rooster. De app toont hoe lang zoeken en verbeteren elk duurden. De totale rekentijd is dus zoeken plus verbeteren en kan langer zijn dan de tijdslimiet.
 
+Fase 2 krijgt het startrooster als volledige hint mee, ook de hulpvariabelen van de zachte regels, zodat CP-SAT meteen een oplossing heeft en alleen nog moet verbeteren. De solver doet een lichte presolve (voorbereiding van het model): met de volledige presolve ging op de grote variant alle tijd van fase 2 naar de voorbereiding, en werd er nooit gezocht.
+
+## Verder verbeteren (veilige versie)
+
+Is het rooster nog niet `optimaal`, dan staat op de pagina **Rooster** de knop **Verder verbeteren**. Die rekent verder vanaf het rooster dat je ziet (ook een rooster dat in de database bewaard is), met de verbetertijd en de gewichten uit de zijbalk. Dat rooster is de veilige versie: de solver vertrekt ervan en geeft nooit een slechter rooster terug. Vindt hij niets beters, dan blijft het rooster staan en meldt de app dat. Zo kun je op een moeilijke dataset meerdere keren 30 seconden bijrekenen, zonder het werkbare rooster kwijt te raken. Sla het rooster op in de database om de veilige versie ook na het afsluiten te bewaren.
+
 ## Grote variant
 
-`--variant groot` (in de app: **Groot voorbeeld laden (traag)**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten met alle zachte regels op hun standaardgewicht: zoeken naar een geldig rooster duurt ongeveer 15 seconden; daarna verbetert de solver 30 seconden, dus in totaal ongeveer 45 seconden. Het resultaat is een werkbaar rooster met status `geldig` en nog strafpunten (in één meting 2662: 88 tussenuren voor klassen, 281 voor leraren, 71 dubbele vakuren en 11 keer wiskunde in het laatste uur; het verschilt per run). Met meer verbetertijd in de zijbalk worden dat er minder; in een eerdere meting met alleen Z1 en 90 seconden was het rooster na ongeveer 54 seconden optimaal (0 tussenuren). Handig om te laten zien wat de verbetertijd doet.
+`--variant groot` (in de app: **Groot voorbeeld laden (traag)**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten met alle zachte regels op hun standaardgewicht: zoeken naar een geldig rooster duurt ongeveer 8 seconden; daarna verbetert de solver 30 seconden, dus in totaal ongeveer 40 seconden. Het resultaat is een werkbaar rooster met status `geldig` en nog strafpunten (in één meting 2202; het verschilt per run). Met **Verder verbeteren** zakte dat in dezelfde meting naar 1441 en daarna naar 1307, telkens na ongeveer 30 seconden. Met meer verbetertijd in de zijbalk worden dat er minder; in een eerdere meting met alleen Z1 en 90 seconden was het rooster na ongeveer 54 seconden optimaal (0 tussenuren). Handig om te laten zien wat de verbetertijd doet.
 
 ## Tests
 
@@ -86,7 +92,7 @@ Zo is er altijd een werkbaar rooster zodra fase 1 er één vindt; fase 2 kan het
 pytest
 ```
 
-De volledige testsuite duurt ongeveer vijf minuten, omdat een deel van de tests de solver op de voorbeelddata en de grote variant draait.
+De volledige testsuite duurt ongeveer vier à vijf minuten, omdat een deel van de tests de solver op de voorbeelddata en de grote variant draait.
 
 ## Bekende beperkingen
 

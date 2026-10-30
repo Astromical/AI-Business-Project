@@ -485,6 +485,34 @@ Teamkeuzes (30 oktober 2026): zware vakken voor Z4 = alleen wiskunde; standaardg
 - Op de grote variant zijn er na 30 s verbeteren nog veel strafpunten, vooral tussenuren van leraren; meer verbetertijd helpt, maar dat is niet opnieuw gemeten met alle regels aan.
 - Sprintreview 4 en de review per stap door een teamlid zijn aan het team.
 
+### Extra: verder verbeteren vanaf een veilige versie (30 oktober 2026)
+
+Op verzoek van het team, buiten de stappen van PLAN.md: als een berekend rooster nog strafpunten heeft, moet je verder kunnen rekenen vanaf dat rooster, zonder het kwijt te raken.
+
+**Wat veranderd is:**
+
+- `solver.verbeter_verder(data, toewijzingen, instellingen)`: rekent fase 2 opnieuw vanaf een bestaand geldig rooster. Dat rooster is de veilige versie: vindt de solver niets of iets slechters, dan komt het ongewijzigd terug. Een rooster dat niet bij de gegevens past, geeft een `ValueError`.
+- `service.kan_verder` en `service.reken_verder` (onthoudt de vorige strafscore, berekend met de checker). Pagina Rooster: knop "Verder verbeteren" zolang het rooster geldig maar niet `optimaal` is, ook voor een bewaard rooster, met een melding "van X naar Y" of "geen beter rooster gevonden".
+- **Gevonden fout in fase 2:** de hint bevatte alleen de x-variabelen ("solution hint is incomplete"), en op de grote variant ging de volledige presolve met alle 30 s lopen ("Stopped after presolve"). Fase 2 vond daar dus nooit iets en gaf altijd het rooster uit fase 1 terug (strafscore 2662 in de meting van S4.5). Opgelost met een volledige hint (`_vast_rooster` rekent alle hulpvariabelen voor het startrooster uit, `_zet_hint`) en een lichte presolve in `_los_op` (`max_presolve_iterations = 1`, geen probing, geen symmetrie).
+
+**Bestanden:** `src/solver.py`, `src/service.py`, `pages/2_Rooster.py`, nieuw `tests/test_verder_rekenen.py`, `README.md`, `docs/DEMO.md`.
+
+**Testresultaat:** `pytest`: 161 geslaagd, 0 overgeslagen (ongeveer 4 min).
+
+**Gemeten** (standaardinstellingen, verbetertijd 30 s):
+
+| Data | Vóór de fix | Na de fix |
+| --- | --- | --- |
+| voorbeeld | `optimaal`, 14,5–17,5 s, zoeken 3,3 s | `optimaal`, 13,5 s, zoeken 0,4 s |
+| groot, berekenen | `geldig`, ongeveer 47 s, strafscore 2662 (fase 2 vond niets) | `geldig`, 39,8 s, strafscore 2202 |
+| groot, verder verbeteren 1× / 2× | 2662 / 2662 | 1441 / 1307 |
+| groot, alleen fase 1 | 23–25 s | 8 s |
+
+**Open punten:**
+
+- De knop is alleen headless getest (AppTest); het team moet hem één keer in de browser proberen.
+- De veilige versie leeft in de sessie van de app. Wie hem ook na het afsluiten wil bewaren, klikt "Opslaan in database".
+
 ## Geblokkeerd
 
 Niets.
