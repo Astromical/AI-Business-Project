@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections import Counter
 
 import pandas as pd
 
 from src import db
+from src.conversie import LesRij
 from src.db import OpslaanFout
 
 TABBLADEN: tuple[str, ...] = ("leraar", "lokaal", "onbeschikbaar", "les")
@@ -130,3 +132,54 @@ def maak_tijdslots(con: sqlite3.Connection, uren: dict[str, int]) -> None:
         db.maak_tijdslots_opnieuw(con, uren)
     else:
         db.maak_tijdslots(con, uren)
+
+
+STANDAARD_MAX_UREN_PER_DAG = 8  # ruim: de roostermaker kan het daarna verlagen
+
+
+def _vrij_id(bronnen: tuple[str, ...], bezet: set[str]) -> str:
+    """Een leesbaar, nog vrij id, bijvoorbeeld 1A-WISKUNDE of 1A-WISKUNDE-2."""
+    basis = re.sub(r"[^A-Z0-9]+", "-", "-".join(bronnen).upper()).strip("-") or "ID"
+    kandidaat, volgnummer = basis, 2
+    while kandidaat in bezet:
+        kandidaat, volgnummer = f"{basis}-{volgnummer}", volgnummer + 1
+    bezet.add(kandidaat)
+    return kandidaat
+
+
+def importeer(con: sqlite3.Connection, rijen: tuple[LesRij, ...]) -> tuple[int, int]:
+    """Voeg lessen toe; geef het aantal nieuwe leraren en lessen.
+
+    Leraren worden op naam herkend en anders aangemaakt. Een les met dezelfde klas, vak en
+    leraar krijgt de nieuwe uren, zodat opnieuw importeren niets verdubbelt.
+    """
+    leraren = {r["naam"].lower(): r["id"] for r in db.lees_tabel(con, "leraar")}
+    bestaand = db.lees_tabel(con, "les")
+    les_ids = {(r["klas"].lower(), r["vak"].lower(), r["leraar_id"]): r["id"] for r in bestaand}
+    bezet_leraren, bezet_lessen = set(leraren.values()), {r["id"] for r in bestaand}
+    nieuwe_leraren, lessen = [], []
+    nieuwe_lessen = 0
+    for rij in rijen:
+        if rij.leraar.lower() not in leraren:
+            id_ = _vrij_id((rij.leraar,), bezet_leraren)
+            leraren[rij.leraar.lower()] = id_
+            nieuwe_leraren.append(
+                {"id": id_, "naam": rij.leraar, "max_uren_per_dag": STANDAARD_MAX_UREN_PER_DAG}
+            )
+        leraar_id = leraren[rij.leraar.lower()]
+        les_id = les_ids.get((rij.klas.lower(), rij.vak.lower(), leraar_id))
+        if les_id is None:
+            les_id = _vrij_id((rij.klas, rij.vak, leraar_id), bezet_lessen)
+            nieuwe_lessen += 1
+        lessen.append(
+            {
+                "id": les_id,
+                "vak": rij.vak,
+                "klas": rij.klas,
+                "leraar_id": leraar_id,
+                "aantal_per_week": rij.uren_per_week,
+                "lokaaltype": rij.soort_lokaal,
+            }
+        )
+    db.importeer_lessen(con, nieuwe_leraren, lessen)
+    return len(nieuwe_leraren), nieuwe_lessen

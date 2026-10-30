@@ -131,6 +131,26 @@ def _vertaal(fout: sqlite3.IntegrityError) -> str:
     return f"De wijziging is niet toegestaan: {tekst}"
 
 
+def _upsert_sql(tabel: str) -> str:
+    """De upsert voor een tabel uit de vaste lijst."""
+    kolommen, sleutel = TABEL_CONFIG[tabel]
+    overig = [k for k in kolommen if k not in sleutel]
+    actie = (
+        "DO UPDATE SET " + ", ".join(f"{k} = excluded.{k}" for k in overig)
+        if overig
+        else "DO NOTHING"
+    )
+    return (
+        f"INSERT INTO {tabel} ({', '.join(kolommen)}) VALUES ({', '.join('?' * len(kolommen))}) "
+        f"ON CONFLICT ({', '.join(sleutel)}) {actie}"
+    )
+
+
+def _waarden(tabel: str, rijen: list[dict]) -> list[tuple]:
+    """De rijen als tuples in de kolomvolgorde van de tabel."""
+    return [tuple(rij[k] for k in TABEL_CONFIG[tabel][0]) for rij in rijen]
+
+
 def sla_tabel_op(
     con: sqlite3.Connection,
     tabel: str,
@@ -145,22 +165,24 @@ def sla_tabel_op(
     """
     if tabel not in TABEL_CONFIG:
         raise ValueError(f"Onbekende tabel: {tabel}")
-    kolommen, sleutel = TABEL_CONFIG[tabel]
-    overig = [k for k in kolommen if k not in sleutel]
-    actie = (
-        "DO UPDATE SET " + ", ".join(f"{k} = excluded.{k}" for k in overig)
-        if overig
-        else "DO NOTHING"
-    )
-    upsert = (
-        f"INSERT INTO {tabel} ({', '.join(kolommen)}) VALUES ({', '.join('?' * len(kolommen))}) "
-        f"ON CONFLICT ({', '.join(sleutel)}) {actie}"
-    )
+    sleutel = TABEL_CONFIG[tabel][1]
     wis = f"DELETE FROM {tabel} WHERE " + " AND ".join(f"{k} = ?" for k in sleutel)
     try:
         with con:
             con.executemany(wis, verwijder)
-            con.executemany(upsert, [tuple(rij[k] for k in kolommen) for rij in rijen])
+            con.executemany(_upsert_sql(tabel), _waarden(tabel, rijen))
+    except sqlite3.IntegrityError as fout:
+        raise OpslaanFout(_vertaal(fout)) from fout
+
+
+def importeer_lessen(
+    con: sqlite3.Connection, leraren: list[dict], lessen: list[dict]
+) -> None:
+    """Schrijf nieuwe leraren en lessen in één transactie: alles of niets."""
+    try:
+        with con:
+            con.executemany(_upsert_sql("leraar"), _waarden("leraar", leraren))
+            con.executemany(_upsert_sql("les"), _waarden("les", lessen))
     except sqlite3.IntegrityError as fout:
         raise OpslaanFout(_vertaal(fout)) from fout
 

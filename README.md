@@ -121,7 +121,7 @@ Het tijdstip van een les vervalt, want dat kiest de solver. Het aantal uren blij
 
 Let op: de assistent ziet de inhoud van wat je omzet. Zet echte namen dus alleen om als dat is toegestaan, en zet echte schooldata niet in git.
 
-De app kan het CSV-bestand nog niet zelf inlezen; daar is nog geen uploadfunctie voor.
+Op de pagina **Importeren** (beheerder en roostermaker) kan het ook zonder AI: sleep een CSV-, Excel-, JSON- of WebUntis-bestand in de app, bekijk de lessen en meldingen, en klik op **Lessen toevoegen**. Leraren worden op naam herkend of aangemaakt met maximaal 8 uur per dag; een les met dezelfde klas, vak en leraar krijgt de nieuwe uren. Lokalen en tijdslots maak je zelf aan. Is de omzetting onvolledig, dan moet je dat eerst bevestigen.
 
 ## Tests
 

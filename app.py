@@ -8,6 +8,7 @@ from src.ui import huidige_gebruiker, inlogscherm, zijbalk
 # recht -> (pagina, titel). De navigatie toont alleen wat de rol mag.
 PAGINAS: dict[Recht, tuple[str, str]] = {
     "gegevens": ("pages/1_Gegevens.py", "Gegevens"),
+    "importeren": ("pages/6_Importeren.py", "Importeren"),
     "rooster": ("pages/2_Rooster.py", "Rooster"),
     "eigen_rooster": ("pages/3_Mijn_rooster.py", "Mijn rooster"),
     "accounts": ("pages/4_Gebruikers.py", "Gebruikers"),

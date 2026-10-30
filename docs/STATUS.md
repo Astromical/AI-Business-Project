@@ -526,7 +526,7 @@ Op verzoek van het team, buiten de stappen van PLAN.md. Inloggen staat in PLAN.m
 
 ### Roosters omzetten met MCP (30 oktober 2026)
 
-Op verzoek van het team, buiten de stappen van PLAN.md, op branch `feature/conversie` (vanaf `main`). Alleen omzetten: de app zelf is niet gewijzigd.
+Op verzoek van het team, buiten de stappen van PLAN.md, op branch `feature/conversie` (vanaf `main`). De eerste commit zet alleen om; daarna is op verzoek de uploadzone toegevoegd.
 
 **Bestanden:** nieuw: `src/conversie.py`, `mcp_server.py`, `.mcp.json`, `tests/test_conversie.py`. Gewijzigd: `requirements.txt` (`openpyxl`, `mcp>=2`), `README.md`.
 
@@ -536,10 +536,21 @@ Op verzoek van het team, buiten de stappen van PLAN.md, op branch `feature/conve
 
 **Open punten:**
 
-- De app kan de CSV nog niet inlezen; er is geen uploadfunctie.
 - `.mcp.json` is niet getest vanuit een nieuwe Claude Code-sessie.
 - Echte namen gaan via de MCP naar de AI-assistent; het team moet afspreken of dat mag.
 - Gedeelde lessen, blokken en parallelle lessen passen niet in het model en worden alleen gemeld.
+
+### Uploadzone in de app (30 oktober 2026)
+
+Op verzoek van het team, op branch `feature/conversie`.
+
+**Bestanden:** nieuw: `pages/6_Importeren.py`. Gewijzigd: `app.py`, `src/auth.py` (recht `importeren` voor beheerder en roostermaker), `src/beheer.py` (`importeer`), `src/db.py` (`importeer_lessen` in één transactie; `sla_tabel_op` deelt nu de upsert), `tests/test_conversie.py`, `README.md`.
+
+**Wat er gebouwd is:** bestand kiezen, voorbeeld en meldingen bekijken, en pas daarna toevoegen. Een onvolledige omzetting moet eerst bevestigd worden. Opnieuw importeren verdubbelt niets.
+
+**Testresultaat:** `tests/test_conversie.py`, `tests/test_beheer.py` en `tests/test_rollen.py`: 106 geslaagd, met nagebootst uploaden via AppTest. De volledige suite is niet opnieuw gedraaid; de solver is niet gewijzigd.
+
+**Open punten:** niet in de browser bekeken. Lokalen en tijdslots worden niet geïmporteerd. Geïmporteerde leraren krijgen maximaal 8 uur per dag.
 
 ## Geblokkeerd
 

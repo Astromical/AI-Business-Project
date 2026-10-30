@@ -8,8 +8,12 @@ from datetime import time
 from pathlib import Path
 
 import pytest
+from conftest import log_in_op_pagina
 from openpyxl import Workbook
+from streamlit.testing.v1 import AppTest
 
+from src import beheer, service
+from src.auth import mag
 from src.conversie import ConversieFout, LesRij, converteer, is_webuntis, naar_csv, uit_rijen
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -219,6 +223,95 @@ def test_csv_gaat_heen_en_terug():
     tekst = naar_csv(rijen)
     assert tekst.splitlines()[0] == "klas,vak,leraar,uren_per_week,soort_lokaal"
     assert converteer("x.csv", tekst.encode()).rijen == tuple(sorted(rijen, key=lambda r: r.klas))
+
+
+# --- database ---
+
+
+@pytest.fixture
+def pad(tmp_path):
+    return str(tmp_path / "rooster.db")
+
+
+@pytest.fixture
+def con(pad):
+    verbinding = service.open_database(pad)
+    yield verbinding
+    verbinding.close()
+
+
+def test_importeren_maakt_leraren_en_lessen_en_is_te_herhalen(con):
+    rijen = (RIJ, LesRij("1B", "wiskunde", "Jan", 3, "lab"), LesRij("1A", "frans", "An De Wit", 2, "regulier"))
+    assert beheer.importeer(con, rijen) == (2, 3)
+    assert beheer.importeer(con, rijen) == (0, 0)
+    assert beheer.importeer(con, (LesRij("1A", "Wiskunde", "JAN", 5, "regulier"),)) == (0, 0)
+    lessen = beheer.lees(con, "les")
+    assert len(lessen) == 3 and len(beheer.lees(con, "leraar")) == 2
+    assert lessen[lessen["klas"] == "1A"]["aantal_per_week"].max() == 5
+
+
+def test_importeren_herkent_bestaande_leraar_en_laat_de_rest_staan(pad, con):
+    service.vul_voorbeeld(pad, "voorbeeld")
+    voor = service.laad(pad)[0]
+    naam = voor.leraren[0].naam.upper()
+    assert beheer.importeer(con, (LesRij("9Z", "nieuw vak", naam, 2, "regulier"),)) == (0, 1)
+    na = service.laad(pad)[0]
+    assert len(na.leraren) == len(voor.leraren) and len(na.lessen) == len(voor.lessen) + 1
+
+
+def test_mislukte_import_laat_niets_achter(con):
+    with pytest.raises(service.OpslaanFout):
+        beheer.importeer(con, (LesRij("1A", "x", "Nieuw", 2, "zolder"),))
+    assert beheer.lees(con, "leraar").empty and beheer.lees(con, "les").empty
+
+
+# --- pagina ---
+
+
+def _pagina(pad, rol="roostermaker"):
+    bestand = str(ROOT / "pages" / "6_Importeren.py")
+    return log_in_op_pagina(AppTest.from_file(bestand, default_timeout=30), pad, rol).run()
+
+
+def test_importeren_alleen_voor_wie_gegevens_beheert(pad):
+    assert mag("roostermaker", "importeren") and mag("beheerder", "importeren")
+    assert not mag("leraar", "importeren")
+    leraar = _pagina(pad, "leraar")
+    assert any("geen toegang" in e.value for e in leraar.error)
+    assert not leraar.file_uploader
+
+
+def test_uploaden_toont_eerst_een_voorbeeld_en_voegt_pas_daarna_toe(pad):
+    at = _pagina(pad)
+    assert not at.exception and at.title[0].value == "Importeren"
+    at.file_uploader[0].upload("lessen.csv", b"klas;vak;docent;uren\n1A;wiskunde;Jan;4\n", "text/csv").run()
+    assert not at.exception
+    assert len(at.dataframe) == 1
+    assert len(service.laad(pad)[0].lessen) == 0  # nog niets opgeslagen
+    at = next(b for b in at.button if b.label == "Lessen toevoegen").click().run()
+    assert not at.exception
+    data = service.laad(pad)[0]
+    assert [(l.klas, l.aantal_per_week) for l in data.lessen] == [("1A", 4)]
+    assert any("1 nieuwe lessen" in m.value for m in at.success)
+
+
+def test_onvolledig_rooster_vraagt_eerst_bevestiging(pad):
+    blokken = [_blok("09:00", "11:00", klassen=("9X", "9Y"))]
+    at = _pagina(pad)
+    at.file_uploader[0].upload("rooster", json.dumps(_webuntis(blokken)).encode(), "application/json").run()
+    assert at.error
+    knop = next(b for b in at.button if b.label == "Lessen toevoegen")
+    assert knop.disabled
+    at.checkbox[0].check().run()
+    assert not next(b for b in at.button if b.label == "Lessen toevoegen").disabled
+
+
+def test_kapot_bestand_geeft_melding_en_geen_knop(pad):
+    at = _pagina(pad)
+    at.file_uploader[0].upload("rooster.pdf", b"%PDF-1.7 rest", "application/pdf").run()
+    assert not at.exception
+    assert any("PDF" in e.value for e in at.error)
+    assert not [b for b in at.button if b.label == "Lessen toevoegen"]
 
 
 # --- MCP ---
