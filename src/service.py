@@ -6,7 +6,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from src.checker import controleer, tel_per_regel, tel_tussenuren
+from src.checker import controleer, tel_per_regel, tel_straf, tel_tussenuren
 from src.db import bewaar_rooster, laad_rooster, leeg_database, maak_schema, verbind
 from src.loader import laad_probleem, valideer
 from src.models import (
@@ -18,7 +18,7 @@ from src.models import (
     Toewijzing,
 )
 from src.seed import seed
-from src.solver import solve
+from src.solver import solve, verbeter_verder
 from src.uitleg import verklaar
 
 
@@ -33,6 +33,7 @@ class Berekening:
     uitleg: tuple[str, ...] = ()  # waarom er geen rooster is (alleen bij 'onoplosbaar')
     data: ProbleemData | None = None  # de gegevens waarop het rooster berekend is
     tellingen: dict[str, int] = field(default_factory=dict)  # aantal per zachte regel
+    vorige_strafscore: int | None = None  # strafscore van het rooster vóór 'verder rekenen'
 
 
 def is_actueel(berekening: Berekening, data: ProbleemData) -> bool:
@@ -105,6 +106,32 @@ def bereken(data: ProbleemData, instellingen: Instellingen | None = None) -> Ber
     tellingen = tel_per_regel(data, resultaat.toewijzingen, zware_vakken)
     return Berekening(
         resultaat, schendingen, tussenuren, uitleg=uitleg, data=data, tellingen=tellingen
+    )
+
+
+def kan_verder(berekening: Berekening) -> bool:
+    """Is er een geldig rooster dat nog niet bewezen optimaal is?"""
+    resultaat = berekening.resultaat
+    geldig = bool(resultaat.toewijzingen) and not berekening.schendingen
+    return geldig and resultaat.status != "optimaal"
+
+
+def reken_verder(
+    data: ProbleemData, berekening: Berekening, instellingen: Instellingen | None = None
+) -> Berekening:
+    """Reken verder vanaf het rooster van een berekening; dat rooster blijft de veilige versie."""
+    instellingen = instellingen or Instellingen()
+    oud = berekening.resultaat.toewijzingen
+    vorige = tel_straf(data, oud, instellingen.gewichten, instellingen.zware_vakken)
+    resultaat = verbeter_verder(data, oud, instellingen)
+    nieuw = resultaat.toewijzingen
+    return Berekening(
+        resultaat,
+        tuple(controleer(data, nieuw)),
+        sum(tel_tussenuren(data, nieuw).values()),
+        data=data,
+        tellingen=tel_per_regel(data, nieuw, instellingen.zware_vakken),
+        vorige_strafscore=sum(vorige.values()),
     )
 
 

@@ -72,14 +72,29 @@ if berekening is not None:
             "gevonden. Controleer of de gegevens niet te krap zijn, of verhoog max_tijd_zoeken_s "
             "in config.toml."
         )
+    vorige = berekening.vorige_strafscore
     if berekening.bewaard:
         st.caption("Dit is het rooster dat eerder in de database is opgeslagen.")
+    elif vorige is not None:
+        st.caption(f"Verder verbeterd vanaf het vorige rooster: {resultaat.oplostijd_s:.1f} s.")
+        if resultaat.strafscore < vorige:
+            st.success(f"Beter rooster gevonden: strafscore van {vorige} naar {resultaat.strafscore}.")
+        else:
+            st.info(f"Geen beter rooster gevonden: het vorige rooster (strafscore {vorige}) blijft staan.")
     else:
         verbeteren = resultaat.oplostijd_s - resultaat.tijd_zoeken_s
         st.caption(
             f"Zoeken naar een geldig rooster: {resultaat.tijd_zoeken_s:.1f} s. "
             f"Verbeteren: {verbeteren:.1f} s."
         )
+    if service.kan_verder(berekening) and st.button(
+        "Verder verbeteren",
+        help="Rekent verder vanaf dit rooster, met de verbetertijd uit de zijbalk. Dit rooster "
+        "blijft de veilige versie: vindt de solver niets beters, dan blijft het staan.",
+    ):
+        with st.spinner(f"Verder verbeteren ({instellingen.tijdslimiet_s:.0f} s)..."):
+            st.session_state["berekening"] = service.reken_verder(data, berekening, instellingen)
+        st.rerun()
     if resultaat.toewijzingen:
         opslaan, download = st.columns(2)
         if opslaan.button("Opslaan in database"):
