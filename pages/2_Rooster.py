@@ -56,7 +56,8 @@ if berekening is not None:
     kolommen[2].metric(
         "Schendingen", len(berekening.schendingen) if heeft_rooster else "-"
     )
-    kolommen[3].metric("Strafscore", resultaat.strafscore if heeft_rooster else "-")
+    strafscore = resultaat.strafscore if heeft_rooster else None
+    kolommen[3].metric("Strafscore", "-" if strafscore is None else strafscore)
     kolommen = st.columns(len(ZACHTE_REGEL_NAMEN))
     for kolom, (regel, naam) in zip(kolommen, ZACHTE_REGEL_NAMEN.items()):
         kolom.metric(naam, berekening.tellingen.get(regel, 0) if heeft_rooster else "-")
@@ -74,6 +75,11 @@ if berekening is not None:
         )
     if berekening.bewaard:
         st.caption("Dit is het rooster dat eerder in de database is opgeslagen.")
+        if berekening.schendingen:
+            st.warning(
+                "Het bewaarde rooster past niet meer bij de gegevens (die zijn na het opslaan "
+                "aangepast). Bereken het rooster opnieuw."
+            )
     else:
         verbeteren = resultaat.oplostijd_s - resultaat.tijd_zoeken_s
         st.caption(

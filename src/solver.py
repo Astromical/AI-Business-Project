@@ -160,9 +160,13 @@ def _verbeter(
         )
     # Fase 2 kwam niet tot een rooster: houd het rooster uit fase 1 en reken de straf uit.
     straf = waardeer(data, uitgeschakeld, gewichten, start, zware_vakken)
+    strafscore = sum(straf.values()) if straf is not None else None
     return Resultaat(
-        "geldig", _toewijzingen(data, start), tijd, sum(straf.values()), straf, tijd_fase_1
+        "geldig", _toewijzingen(data, start), tijd, strafscore, straf or {}, tijd_fase_1
     )
+
+
+WAARDEER_LIMIET_S = 30.0  # een volledig vastgezet rooster is normaal in milliseconden doorgerekend
 
 
 def waardeer(
@@ -171,12 +175,15 @@ def waardeer(
     gewichten: dict[str, int],
     oplossing: Oplossing,
     zware_vakken: tuple[str, ...] = (),
-) -> dict[str, int]:
-    """De strafpunten per zachte regel van een vast rooster (alle x vastgezet)."""
+) -> dict[str, int] | None:
+    """De strafpunten per zachte regel van een vast rooster (alle x vastgezet).
+
+    Geeft None als de strafpunten niet uit te rekenen zijn; het rooster blijft dan bruikbaar.
+    """
     model, x, straffen = bouw_model(data, uitgeschakeld, gewichten, zware_vakken)
     for sleutel, var in x.items():
         model.Add(var == oplossing[sleutel])
-    solver, status = _los_op(model, 30)
+    solver, status = _los_op(model, WAARDEER_LIMIET_S)
     if status not in ("optimaal", "geldig"):
-        raise RuntimeError("Het rooster uit fase 1 past niet in het model van fase 2.")
+        return None
     return {regel: gewichten[regel] * solver.Value(som) for regel, som in straffen.items()}

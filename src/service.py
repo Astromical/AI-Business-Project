@@ -49,7 +49,7 @@ def open_database(pad: str | Path) -> sqlite3.Connection:
 
 
 def vul_voorbeeld(pad: str | Path, variant: str) -> None:
-    """Wis de database en vul hem met voorbeelddata (variant 'voorbeeld' of 'onmogelijk')."""
+    """Wis de database en vul hem met voorbeelddata (variant 'voorbeeld', 'onmogelijk' of 'groot')."""
     con = open_database(pad)
     try:
         seed(con, variant)

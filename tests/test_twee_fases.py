@@ -51,6 +51,26 @@ def test_rooster_uit_fase_1_blijft_als_fase_2_niets_vindt(klein_probleem, monkey
     assert resultaat.straf_per_regel == {"Z1": 10 * gaten}
 
 
+def test_rooster_blijft_als_ook_de_strafpunten_niet_lukken(klein_probleem, monkeypatch):
+    """Fase 2 en het uitrekenen van de strafpunten mislukken allebei: geen crash, het
+    rooster uit fase 1 blijft staan en de strafscore is onbekend (None)."""
+    echte_los_op = solver_module._los_op
+    aanroepen = []
+
+    def los_op_alleen_fase_1(model, tijdslimiet_s):
+        aanroepen.append(tijdslimiet_s)
+        solver, status = echte_los_op(model, tijdslimiet_s)
+        return solver, status if len(aanroepen) == 1 else "geen_oplossing_binnen_tijd"
+
+    monkeypatch.setattr(solver_module, "_los_op", los_op_alleen_fase_1)
+    resultaat = solve(klein_probleem, Instellingen(10))
+    assert len(aanroepen) == 3  # fase 1, fase 2 en waardeer
+    assert resultaat.status == "geldig"
+    assert controleer(klein_probleem, resultaat.toewijzingen) == []
+    assert resultaat.strafscore is None
+    assert resultaat.straf_per_regel == {}
+
+
 def test_zonder_zachte_regel_alleen_fase_1(klein_probleem, monkeypatch):
     aanroepen = []
     echte_los_op = solver_module._los_op
