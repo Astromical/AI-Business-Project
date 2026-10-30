@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import sqlite3
 from collections import Counter
@@ -11,6 +12,7 @@ import pandas as pd
 from src import db
 from src.conversie import LesRij
 from src.db import OpslaanFout
+from src.models import DAGEN
 
 TABBLADEN: tuple[str, ...] = ("leraar", "lokaal", "onbeschikbaar", "les")
 
@@ -183,3 +185,52 @@ def importeer(con: sqlite3.Connection, rijen: tuple[LesRij, ...]) -> tuple[int, 
         )
     db.importeer_lessen(con, nieuwe_leraren, lessen)
     return len(nieuwe_leraren), nieuwe_lessen
+
+
+BEZETTING_LOKALEN = 0.8  # lokalen niet helemaal volplannen, anders is er snel geen rooster
+
+
+def _ontbrekende_tijdslots(con: sqlite3.Connection, rijen: tuple[LesRij, ...]) -> list[tuple[str, int]]:
+    """De tijdslots die nodig zijn om de drukste klas ruimte te geven (hoogstens 8 uur per dag)."""
+    uren_per_klas = Counter()
+    for rij in rijen:
+        uren_per_klas[rij.klas] += rij.uren_per_week
+    bestaand = {(r["dag"], r["uur"]) for r in db.lees_tabel(con, "tijdslot")}
+    drukste = max(uren_per_klas.values(), default=0)
+    if drukste < len(bestaand):
+        return []
+    per_dag = min(8, math.ceil(drukste / len(DAGEN)) + 1)
+    nodig = [(dag, uur) for dag in DAGEN for uur in range(1, per_dag + 1)]
+    return [slot for slot in nodig if slot not in bestaand]
+
+
+def _ontbrekende_lokalen(
+    con: sqlite3.Connection, rijen: tuple[LesRij, ...], tijdslots: int
+) -> list[dict]:
+    """Automatische lokalen voor elke soort waarvan er te weinig zijn."""
+    lokalen = db.lees_tabel(con, "lokaal")
+    bezet = {r["id"] for r in lokalen}
+    uren = Counter()
+    for les in db.lees_tabel(con, "les"):
+        uren[les["lokaaltype"]] += les["aantal_per_week"]
+    klassen: dict[str, set[str]] = {}
+    for rij in rijen:
+        uren[rij.soort_lokaal] += rij.uren_per_week
+        klassen.setdefault(rij.soort_lokaal, set()).add(rij.klas)
+    nieuw = []
+    for soort, samen in klassen.items():
+        nodig = max(len(samen), math.ceil(uren[soort] / (tijdslots * BEZETTING_LOKALEN)))
+        aanwezig = sum(r["type"] == soort for r in lokalen)
+        for nummer in range(aanwezig + 1, nodig + 1):
+            id_ = _vrij_id(("auto", soort, str(nummer)), bezet)
+            nieuw.append({"id": id_, "naam": f"Lokaal {nummer} ({soort}, automatisch)", "type": soort})
+    return nieuw
+
+
+def vul_basis_aan(con: sqlite3.Connection, rijen: tuple[LesRij, ...]) -> tuple[int, int]:
+    """Vul tijdslots en lokalen aan die deze lessen nodig hebben; geef de aantallen terug."""
+    tijdslots = _ontbrekende_tijdslots(con, rijen)
+    totaal = len(db.lees_tabel(con, "tijdslot")) + len(tijdslots)
+    lokalen = _ontbrekende_lokalen(con, rijen, totaal)
+    db.voeg_basis_toe(con, tijdslots, lokalen)
+    return len(tijdslots), len(lokalen)

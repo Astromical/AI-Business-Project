@@ -552,11 +552,11 @@ Op verzoek van het team, op branch `feature/conversie`.
 
 **Volledige route:** een verzonnen WebUntis-JSON (klas 4TEST, 24 lesuren) bovenop de voorbeelddata gaf via de pagina's Importeren en Rooster (AppTest) status `geldig`, 37 s, strafscore 102 en 0 schendingen. Een echte export met 50 lesuren past niet: het schema laat maximaal 40 tijdslots toe.
 
-**Open punten:** niet in de browser bekeken. Lokalen en tijdslots worden niet geïmporteerd. Geïmporteerde leraren krijgen maximaal 8 uur per dag.
+**Open punten:** Geïmporteerde leraren krijgen maximaal 8 uur per dag.
 
 ### Parallelle vakken als groepen (30 oktober 2026)
 
-Op verzoek van het team, op branch `feature/conversie`. De WebUntis-omzetting zet vakken die parallel lopen in aparte groepen (`3ITAI`, `3ITAI-2`, ...), omdat H4 een klas maar één les tegelijk geeft. De indeling is per vak en altijd gelijk. `.gitignore` negeert nu `data/*.db`, zodat een aparte database met echte namen niet in git komt.
+Op verzoek van het team, op branch `feature/conversie`. De WebUntis-omzetting zet vakken die parallel lopen in aparte groepen (`3ITAI`, `3ITAI-2`, ...), omdat H4 een klas maar één les tegelijk geeft. De indeling is per vak en altijd gelijk. `.gitignore` negeert nu `data/*.db`.
 
 **Testresultaat:** `tests/test_conversie.py`: 45 geslaagd. Een echte export via de pagina's Importeren en Rooster (AppTest, op een kopie): 15 lessen, 50 lesuren, 4 groepen, 12 leraren, 5 dagen × 8 uur, 6 verzonnen lokalen: status `optimaal` in 19 s, strafscore 25 (5 dubbele vakuren), 0 schendingen. De export staat niet in de repo.
 
@@ -564,6 +564,14 @@ Op verzoek van het team, op branch `feature/conversie`. De WebUntis-omzetting ze
 
 - De solver houdt niet tegen dat een vak uit `3ITAI-2` samenvalt met een vak uit `3ITAI` dat dezelfde studenten volgen. Dit is geen fout in de checker: het model kent de overlap tussen groepen niet.
 - Gedeelde lessen met andere klassen, de echte lokalen en de beschikbaarheid van docenten zitten niet in dit rooster.
+
+### Upload op een lege database (30 oktober 2026)
+
+Op verzoek van het team, op branch `feature/conversie`: één database, en een upload is genoeg om te rekenen. Vóór het toevoegen vult `beheer.vul_basis_aan` ontbrekende tijdslots (tot 8 uur per dag) en automatische lokalen aan. Er wordt niets gewist.
+
+**Testresultaat:** `tests/test_conversie.py` en `tests/test_beheer.py`: 61 geslaagd. Een echte export op een kopie van een lege database: 40 tijdslots, 4 automatische lokalen, 12 leraren, 15 lessen, 50 lesuren, status `optimaal` in 10 s, strafscore 25, 0 schendingen.
+
+**Open punten:** de automatische lokalen zijn geen echte lokalen en krijgen geen namen uit het bestand. Niet in de browser getest.
 
 ## Geblokkeerd
 

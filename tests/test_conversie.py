@@ -288,6 +288,35 @@ def test_mislukte_import_laat_niets_achter(con):
     assert beheer.lees(con, "leraar").empty and beheer.lees(con, "les").empty
 
 
+def test_upload_op_lege_database_geeft_meteen_een_rooster(con):
+    from src.checker import controleer
+    from src.loader import laad_probleem, valideer
+    from src.models import Instellingen
+    from src.solver import solve
+
+    blokken = [_blok("09:00", "12:00", "Wiskunde"), _blok("09:00", "10:00", "Keuze", docenten=("Peters",))]
+    rijen = converteer("x", json.dumps(_webuntis(blokken)).encode()).rijen
+    assert beheer.vul_basis_aan(con, rijen)[0] > 0
+    beheer.importeer(con, rijen)
+    data = laad_probleem(con)
+    assert valideer(data) == []
+    resultaat = solve(data, Instellingen(2))
+    assert resultaat.toewijzingen and controleer(data, resultaat.toewijzingen) == []
+
+
+def test_aanvullen_wist_niets_en_voegt_niets_toe_als_het_past(pad, con):
+    service.vul_voorbeeld(pad, "voorbeeld")
+    voor = service.laad(pad)[0]
+    rijen = (LesRij("9Z", "x", "Nieuw", 2, "regulier"),)
+    assert beheer.vul_basis_aan(con, rijen) == (0, 0)
+    groot = (LesRij("9Z", "x", "Nieuw", 35, "regulier"),)
+    tijdslots, _ = beheer.vul_basis_aan(con, groot)
+    na = service.laad(pad)[0]
+    assert tijdslots == 10 and len(na.tijdslots) == 40
+    assert {s.id for s in voor.tijdslots} <= {s.id for s in na.tijdslots}
+    assert len(na.lessen) == len(voor.lessen) and na.lokalen[:len(voor.lokalen)] != ()
+
+
 def test_webuntis_json_wordt_een_geldig_rooster(con):
     from src.checker import controleer
     from src.db import lees_tabel, maak_tijdslots
@@ -337,6 +366,7 @@ def test_uploaden_toont_eerst_een_voorbeeld_en_voegt_pas_daarna_toe(pad):
     data = service.laad(pad)[0]
     assert [(l.klas, l.aantal_per_week) for l in data.lessen] == [("1A", 4)]
     assert any("1 nieuwe lessen" in m.value for m in at.success)
+    assert service.laad(pad)[0].tijdslots and service.laad(pad)[0].lokalen
 
 
 def test_onvolledig_rooster_vraagt_eerst_bevestiging(pad):

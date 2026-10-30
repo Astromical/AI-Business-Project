@@ -42,12 +42,16 @@ if uitkomst.heeft_fouten:
 if st.button("Lessen toevoegen", type="primary", disabled=not (akkoord and uitkomst.rijen)):
     con = service.open_database(pad)
     try:
+        tijdslots, lokalen = beheer.vul_basis_aan(con, uitkomst.rijen)
         leraren, lessen = beheer.importeer(con, uitkomst.rijen)
     except OpslaanFout as fout:
         st.error(f"Niet toegevoegd: {fout}")
     else:
         st.session_state.pop("berekening", None)
-        st.session_state["import_melding"] = f"Toegevoegd: {lessen} nieuwe lessen en {leraren} nieuwe leraren."
+        st.session_state["import_melding"] = (
+            f"Toegevoegd: {lessen} nieuwe lessen, {leraren} nieuwe leraren, "
+            f"{tijdslots} tijdslots en {lokalen} automatische lokalen."
+        )
         st.rerun()
     finally:
         con.close()

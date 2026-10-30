@@ -175,6 +175,15 @@ def sla_tabel_op(
         raise OpslaanFout(_vertaal(fout)) from fout
 
 
+def voeg_basis_toe(
+    con: sqlite3.Connection, tijdslots: list[tuple[str, int]], lokalen: list[dict]
+) -> None:
+    """Voeg ontbrekende tijdslots en lokalen toe; bestaande rijen blijven ongemoeid."""
+    with con:
+        con.executemany("INSERT OR IGNORE INTO tijdslot (dag, uur) VALUES (?, ?)", tijdslots)
+        con.executemany(_upsert_sql("lokaal"), _waarden("lokaal", lokalen))
+
+
 def importeer_lessen(
     con: sqlite3.Connection, leraren: list[dict], lessen: list[dict]
 ) -> None:
