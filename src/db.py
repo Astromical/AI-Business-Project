@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from src.models import DAGEN, Lesuur, Toewijzing
+from src.models import DAGEN, Gebruiker, Lesuur, Toewijzing
 
 SCHEMA_PAD = Path(__file__).resolve().parent.parent / "data" / "schema.sql"
 
@@ -163,3 +163,88 @@ def sla_tabel_op(
             con.executemany(upsert, [tuple(rij[k] for k in kolommen) for rij in rijen])
     except sqlite3.IntegrityError as fout:
         raise OpslaanFout(_vertaal(fout)) from fout
+
+
+def heeft_gebruikers(con: sqlite3.Connection) -> bool:
+    """Bestaat er minstens één account?"""
+    return con.execute("SELECT EXISTS (SELECT 1 FROM gebruiker)").fetchone()[0] == 1
+
+
+def lees_gebruiker(con: sqlite3.Connection, naam: str) -> Gebruiker | None:
+    """Het account met deze naam, zonder wachtwoord."""
+    rij = con.execute(
+        "SELECT naam, rol, leraar_id FROM gebruiker WHERE naam = ?", (naam,)
+    ).fetchone()
+    return Gebruiker(*rij) if rij else None
+
+
+def lees_gebruikers(con: sqlite3.Connection) -> list[Gebruiker]:
+    """Alle accounts, zonder wachtwoorden."""
+    rijen = con.execute("SELECT naam, rol, leraar_id FROM gebruiker ORDER BY naam")
+    return [Gebruiker(*rij) for rij in rijen]
+
+
+def lees_wachtwoord_hash(con: sqlite3.Connection, naam: str) -> str | None:
+    """De opgeslagen wachtwoordhash, of None als het account niet bestaat."""
+    rij = con.execute("SELECT wachtwoord_hash FROM gebruiker WHERE naam = ?", (naam,)).fetchone()
+    return rij[0] if rij else None
+
+
+def voeg_gebruiker_toe(
+    con: sqlite3.Connection, gebruiker: Gebruiker, wachtwoord_hash: str
+) -> None:
+    """Maak een account aan."""
+    try:
+        with con:
+            con.execute(
+                "INSERT INTO gebruiker (naam, wachtwoord_hash, rol, leraar_id) VALUES (?, ?, ?, ?)",
+                (gebruiker.naam, wachtwoord_hash, gebruiker.rol, gebruiker.leraar_id),
+            )
+    except sqlite3.IntegrityError as fout:
+        raise OpslaanFout(_vertaal(fout)) from fout
+
+
+def voeg_eerste_beheerder_toe(con: sqlite3.Connection, naam: str, wachtwoord_hash: str) -> bool:
+    """Maak in één opdracht de beheerder aan, alleen als er nog geen enkel account is."""
+    with con:
+        cursor = con.execute(
+            """INSERT INTO gebruiker (naam, wachtwoord_hash, rol)
+               SELECT ?, ?, 'beheerder' WHERE NOT EXISTS (SELECT 1 FROM gebruiker)""",
+            (naam, wachtwoord_hash),
+        )
+    return cursor.rowcount == 1
+
+
+_NOG_EEN_BEHEERDER = "EXISTS (SELECT 1 FROM gebruiker AS g WHERE g.rol = 'beheerder' AND g.naam <> ?)"
+
+
+def wijzig_gebruiker(con: sqlite3.Connection, gebruiker: Gebruiker) -> None:
+    """Wijzig rol en leraar; de laatste beheerder blijft beheerder."""
+    try:
+        with con:
+            cursor = con.execute(
+                f"""UPDATE gebruiker SET rol = ?, leraar_id = ?
+                    WHERE naam = ? AND (rol <> 'beheerder' OR ? = 'beheerder' OR {_NOG_EEN_BEHEERDER})""",
+                (gebruiker.rol, gebruiker.leraar_id, gebruiker.naam, gebruiker.rol, gebruiker.naam),
+            )
+    except sqlite3.IntegrityError as fout:
+        raise OpslaanFout(_vertaal(fout)) from fout
+    if cursor.rowcount == 0:
+        raise OpslaanFout("Er moet minstens één beheerder overblijven.")
+
+
+def wijzig_wachtwoord(con: sqlite3.Connection, naam: str, wachtwoord_hash: str) -> None:
+    """Vervang het wachtwoord van een account."""
+    with con:
+        con.execute("UPDATE gebruiker SET wachtwoord_hash = ? WHERE naam = ?", (wachtwoord_hash, naam))
+
+
+def verwijder_gebruiker(con: sqlite3.Connection, naam: str) -> None:
+    """Verwijder een account; de laatste beheerder blijft staan."""
+    with con:
+        cursor = con.execute(
+            f"DELETE FROM gebruiker WHERE naam = ? AND (rol <> 'beheerder' OR {_NOG_EEN_BEHEERDER})",
+            (naam, naam),
+        )
+    if cursor.rowcount == 0:
+        raise OpslaanFout("Er moet minstens één beheerder overblijven.")

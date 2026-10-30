@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from conftest import log_in_op_pagina
 from streamlit.testing.v1 import AppTest
 
 from src import service
@@ -47,14 +48,13 @@ def test_leeg_maken(pad):
 
 def _pagina(pad):
     at = AppTest.from_file(str(ROOT / "pages" / "2_Rooster.py"), default_timeout=90)
-    at.session_state["pad"] = pad
-    return at.run()
+    return log_in_op_pagina(at, pad).run()
 
 
-def test_pagina_zonder_database_toont_uitleg(tmp_path):
-    at = _pagina(str(tmp_path / "niet_aanwezig.db"))
+def test_pagina_zonder_gegevens_toont_uitleg(tmp_path):
+    at = _pagina(str(tmp_path / "leeg.db"))
     assert not at.exception
-    assert any("Laad de voorbeelddata" in i.value for i in at.info)
+    assert any("nog geen gegevens" in i.value for i in at.info)
 
 
 def test_pagina_knop_uit_bij_fout(pad):
@@ -82,9 +82,10 @@ def test_pagina_berekent_rooster(pad):
     assert len(at.table) == 3
 
 
-def test_startpagina_start():
-    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
-    assert not at.exception
+def test_startpagina_start(pad):
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.session_state["pad"] = pad
+    assert not at.run().exception
 
 
 def test_zijbalk_gewicht_verandert_resultaat(pad):

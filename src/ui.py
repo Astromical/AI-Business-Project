@@ -7,8 +7,10 @@ from dataclasses import replace
 import streamlit as st
 
 from src import service
+from src.auth import Recht, mag
 from src.config import laad_instellingen
-from src.models import Instellingen
+from src.db import OpslaanFout
+from src.models import Gebruiker, Instellingen
 from src.seed import LABEL
 
 STANDAARD_PAD = "data/rooster.db"
@@ -27,31 +29,121 @@ def _wis_berekening() -> None:
     st.session_state.pop("berekening", None)
 
 
+def database_pad() -> str:
+    """Het databasepad van deze sessie."""
+    return st.session_state.setdefault("pad", STANDAARD_PAD)
+
+
+def _vergeet_sessie() -> None:
+    """Wis alles van deze gebruiker uit de sessie; alleen het databasepad blijft."""
+    for sleutel in list(st.session_state):
+        if sleutel != "pad":
+            del st.session_state[sleutel]
+
+
+def huidige_gebruiker() -> Gebruiker | None:
+    """De ingelogde gebruiker, elke keer opnieuw uit de database gelezen.
+
+    Zo geldt een gewijzigde rol meteen en verliest een verwijderd account meteen zijn toegang.
+    """
+    naam = st.session_state.get("gebruiker")
+    if naam is None:
+        return None
+    gebruiker = service.zoek_gebruiker(database_pad(), naam)
+    if gebruiker is None:
+        _vergeet_sessie()
+    return gebruiker
+
+
+def vereis_recht(recht: Recht) -> Gebruiker:
+    """Stop de pagina als de gebruiker niet is ingelogd of dit recht niet heeft."""
+    gebruiker = huidige_gebruiker()
+    if gebruiker is None:
+        st.warning("Log eerst in.")
+        st.stop()
+    if not mag(gebruiker.rol, recht):
+        st.error("Je hebt geen toegang tot deze pagina.")
+        st.stop()
+    return gebruiker
+
+
+def inlogscherm() -> None:
+    """Toon het inlogformulier, of het aanmaken van de eerste beheerder."""
+    pad = database_pad()
+    if not service.heeft_gebruikers(pad):
+        _eerste_beheerder(pad)
+        return
+    st.title("Inloggen")
+    with st.form("inloggen"):
+        naam = st.text_input("Gebruikersnaam")
+        wachtwoord = st.text_input("Wachtwoord", type="password")
+        verstuurd = st.form_submit_button("Inloggen")
+    if verstuurd:
+        gebruiker = service.log_in(pad, naam, wachtwoord)
+        if gebruiker is None:
+            st.error("Gebruikersnaam of wachtwoord klopt niet.")
+        else:
+            _vergeet_sessie()
+            st.session_state["gebruiker"] = gebruiker.naam
+            st.rerun()
+
+
+def _eerste_beheerder(pad: str) -> None:
+    """Formulier voor het allereerste account."""
+    st.title("Eerste beheerder aanmaken")
+    st.write("Er bestaat nog geen account. Maak eerst een beheerder aan.")
+    with st.form("eerste_beheerder"):
+        naam = st.text_input("Gebruikersnaam")
+        wachtwoord = st.text_input("Wachtwoord", type="password")
+        verstuurd = st.form_submit_button("Beheerder aanmaken")
+    if verstuurd:
+        try:
+            service.maak_eerste_beheerder(pad, naam, wachtwoord)
+        except OpslaanFout as fout:
+            st.error(f"Niet aangemaakt: {fout}")
+        else:
+            st.rerun()
+
+
+def _beheerknoppen(pad: str) -> str:
+    """Databasepad en de knoppen die de hele database raken; geef het pad terug."""
+    st.header("Database")
+    pad = st.text_input("Databasepad", value=pad, key="pad_invoer")
+    st.session_state["pad"] = pad
+    if st.button("Voorbeelddata laden"):
+        service.vul_voorbeeld(pad, "voorbeeld")
+        _wis_berekening()
+        st.success("Voorbeelddata geladen.")
+    if st.button("Onmogelijk voorbeeld laden"):
+        service.vul_voorbeeld(pad, "onmogelijk")
+        _wis_berekening()
+        st.success("Onmogelijk voorbeeld geladen.")
+    if st.button("Groot voorbeeld laden (traag)"):
+        service.vul_voorbeeld(pad, "groot")
+        _wis_berekening()
+        st.success("Groot voorbeeld geladen: rekenen duurt langer dan 30 seconden.")
+    st.caption(LABEL)
+    st.divider()
+    zeker = st.checkbox("Ik weet zeker dat ik alles wil wissen")
+    if st.button("Database leegmaken", disabled=not zeker):
+        service.maak_leeg(pad)
+        _wis_berekening()
+        st.success("Database leeggemaakt.")
+    return pad
+
+
 def zijbalk() -> str:
-    """Toon de zijbalk met databasepad en knoppen; geef het pad terug."""
-    st.session_state.setdefault("pad", STANDAARD_PAD)
+    """Toon wie is ingelogd en, voor de beheerder, de databaseknoppen; geef het pad terug."""
+    pad = database_pad()
+    gebruiker = huidige_gebruiker()
     with st.sidebar:
-        st.header("Database")
-        pad = st.text_input("Databasepad", key="pad")
-        if st.button("Voorbeelddata laden"):
-            service.vul_voorbeeld(pad, "voorbeeld")
-            _wis_berekening()
-            st.success("Voorbeelddata geladen.")
-        if st.button("Onmogelijk voorbeeld laden"):
-            service.vul_voorbeeld(pad, "onmogelijk")
-            _wis_berekening()
-            st.success("Onmogelijk voorbeeld geladen.")
-        if st.button("Groot voorbeeld laden (traag)"):
-            service.vul_voorbeeld(pad, "groot")
-            _wis_berekening()
-            st.success("Groot voorbeeld geladen: rekenen duurt langer dan 30 seconden.")
-        st.caption(LABEL)
-        st.divider()
-        zeker = st.checkbox("Ik weet zeker dat ik alles wil wissen")
-        if st.button("Database leegmaken", disabled=not zeker):
-            service.maak_leeg(pad)
-            _wis_berekening()
-            st.success("Database leeggemaakt.")
+        if gebruiker is not None:
+            st.caption(f"Ingelogd als {gebruiker.naam} ({gebruiker.rol})")
+            if st.button("Uitloggen"):
+                _vergeet_sessie()
+                st.rerun()
+            if mag(gebruiker.rol, "demodata"):
+                pad = _beheerknoppen(pad)
     return pad
 
 

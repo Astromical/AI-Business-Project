@@ -72,3 +72,15 @@ def onmogelijk_probleem() -> ProbleemData:
         Les("1A-BIO", "biologie", "1A", "AN", 3, "lab"),
     )
     return ProbleemData(tijdslots, lokalen, leraren, lessen, maak_lesuren(lessen))
+
+
+def log_in_op_pagina(at, pad: str, rol: str = "roostermaker", leraar_id: str | None = None):
+    """Geef een AppTest een ingelogde gebruiker met deze rol in de database op pad."""
+    from src import service
+
+    naam = f"test_{rol}"
+    if service.zoek_gebruiker(pad, naam) is None:
+        service.maak_gebruiker(pad, naam, "wachtwoord123", rol, leraar_id)
+    at.session_state["pad"] = pad
+    at.session_state["gebruiker"] = naam
+    return at
