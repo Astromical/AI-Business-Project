@@ -569,8 +569,8 @@ Sprintdoel: naast Z1 houdt de solver ook rekening met tussenuren van leraren (Z2
 
 **Teamkeuzes vóór S4.1:**
 
-- [ ] Welke vakken zijn "zwaar" voor Z4? Voorstel: wiskunde, nederlands, frans en natuurkunde. De lijst komt in `config.toml`, niet in de database.
-- [ ] Kloppen de standaardgewichten Z1 = 10, Z2 = 5, Z3 = 5 en Z4 = 2?
+- [x] Welke vakken zijn "zwaar" voor Z4? Voorstel: wiskunde, nederlands, frans en natuurkunde. De lijst komt in `config.toml`, niet in de database. *Beslist op 30 oktober 2026: alleen wiskunde.*
+- [x] Kloppen de standaardgewichten Z1 = 10, Z2 = 5, Z3 = 5 en Z4 = 2? *Beslist op 30 oktober 2026: ja, ongewijzigd.*
 
 **Werkwijze:** S4.2 tot en met S4.4 volgen hetzelfde patroon als Z1 in S3.1: een functie in `constraints.py` die strafvariabelen teruggeeft, een telfunctie in `checker.py`, een schuifregelaar in de zijbalk en een cijfer op de pagina Rooster. De test "de checker telt hetzelfde als de solver" is voor elke regel verplicht: daarom moet elke strafvariabele in beide richtingen gekoppeld zijn (zie de modelleertip bij "Constraints").
 
