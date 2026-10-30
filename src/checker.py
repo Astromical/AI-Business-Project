@@ -133,3 +133,15 @@ def tel_tussenuren(data: ProbleemData, toewijzingen: tuple[Toewijzing, ...]) -> 
             1 for uur in uren_per_dag[dag] if eerste < uur < laatste and uur not in uren
         )
     return aantal
+
+
+def tel_straf(
+    data: ProbleemData, toewijzingen: tuple[Toewijzing, ...], gewichten: dict[str, int]
+) -> dict[str, int]:
+    """Strafpunten per zachte regel (gewicht × aantal), voor elke regel met gewicht > 0."""
+    tellingen = {"Z1": lambda: sum(tel_tussenuren(data, toewijzingen).values())}
+    return {
+        regel: gewicht * tellingen[regel]()
+        for regel, gewicht in gewichten.items()
+        if gewicht > 0 and regel in tellingen
+    }

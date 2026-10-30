@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
+from typing import Callable
+
 from ortools.sat.python import cp_model
 
 from src import constraints
-from src.models import Instellingen, ProbleemData, Resultaat, Status, Toewijzing
+from src.models import (
+    STANDAARD_GEWICHTEN,
+    Instellingen,
+    ProbleemData,
+    Resultaat,
+    Status,
+    Toewijzing,
+)
 
 STATUS_VERTALING: dict[int, Status] = {
     cp_model.OPTIMAL: "optimaal",
@@ -14,6 +23,23 @@ STATUS_VERTALING: dict[int, Status] = {
     cp_model.MODEL_INVALID: "onoplosbaar",
     cp_model.UNKNOWN: "geen_oplossing_binnen_tijd",
 }
+
+ZachteRegel = Callable[
+    [cp_model.CpModel, constraints.Variabelen, ProbleemData], list[cp_model.IntVar]
+]
+
+# De gebouwde zachte regels: regelnaam -> functie die de strafvariabelen geeft.
+ZACHTE_REGELS: dict[str, ZachteRegel] = {
+    "Z1": constraints.z1_tussenuren_klassen,
+}
+
+# Alle zachte regels uit (ook de nog niet gebouwde), bijvoorbeeld voor fase 1.
+GEEN_ZACHTE_REGELS: dict[str, int] = dict.fromkeys(STANDAARD_GEWICHTEN, 0)
+
+
+def actieve_regels(gewichten: dict[str, int]) -> list[str]:
+    """De gebouwde zachte regels met een gewicht groter dan 0; een ontbrekende regel telt als 0."""
+    return [regel for regel in ZACHTE_REGELS if gewichten.get(regel, 0) > 0]
 
 
 def maak_variabelen(
@@ -52,14 +78,13 @@ def bouw_model(
     if "H7" not in uitgeschakeld:
         constraints.h7_max_uren_per_dag(model, x, data)
     gewichten = Instellingen().gewichten if gewichten is None else gewichten
-    straffen: dict[str, cp_model.LinearExpr] = {}
-    if gewichten.get("Z1", 0) > 0:
-        straffen["Z1"] = sum(constraints.z1_tussenuren_klassen(model, x, data))
+    straffen: dict[str, cp_model.LinearExpr] = {
+        regel: sum(ZACHTE_REGELS[regel](model, x, data)) for regel in actieve_regels(gewichten)
+    }
     model.Minimize(sum(gewichten[regel] * som for regel, som in straffen.items()))
     return model, x, straffen
 
 
-GEEN_ZACHTE_REGELS: dict[str, int] = {"Z1": 0}
 MINIMUM_FASE_2_S = 1.0  # fase 2 krijgt minstens zoveel tijd om het startrooster te laden
 Oplossing = dict[tuple[int, int, str], int]
 
@@ -99,7 +124,7 @@ def solve(
     if status not in ("optimaal", "geldig"):
         return Resultaat(status, (), tijd, tijd_zoeken_s=tijd)
     oplossing = {sleutel: solver.Value(var) for sleutel, var in x.items()}
-    if instellingen.gewichten.get("Z1", 0) <= 0:  # geen gebouwde zachte regel actief
+    if not actieve_regels(instellingen.gewichten):  # niets te verbeteren
         return Resultaat(status, _toewijzingen(data, oplossing), tijd, tijd_zoeken_s=tijd)
     limiet = max(instellingen.tijdslimiet_s, MINIMUM_FASE_2_S)
     return _verbeter(data, uitgeschakeld, instellingen.gewichten, oplossing, limiet, tijd)

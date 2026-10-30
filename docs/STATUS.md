@@ -409,6 +409,20 @@ Op verzoek van het team: de tijdslimiet geldt alleen voor het verbeteren, niet v
 - Streamlit kan een lopende berekening niet netjes onderbreken; in het slechtste geval wacht de gebruiker tot de zoekgrens (5 minuten).
 - De versnelling uit het plan (lokalen achteraf toewijzen, symmetrie wegnemen) is nog niet gebouwd; die zou het zoeken korter maken.
 
+## Sprint 4
+
+Teamkeuzes (30 oktober 2026): zware vakken voor Z4 = alleen wiskunde; standaardgewichten blijven Z1 = 10, Z2 = 5, Z3 = 5, Z4 = 2.
+
+### S4.1 · Zachte regels generiek maken (30 oktober 2026)
+
+**Bestanden:** `src/solver.py` (tabel `ZACHTE_REGELS`, functie `actieve_regels`, `GEEN_ZACHTE_REGELS` voor alle regels Z1–Z4), `src/uitleg.py` (gebruikt `GEEN_ZACHTE_REGELS` uit `solver.py`), `src/checker.py` (`tel_straf`), nieuw `tests/test_zachte_regels.py`.
+
+**Wat veranderd is:** `bouw_model` bouwt elke regel uit `ZACHTE_REGELS` met gewicht > 0; een regel die niet in de gewichten staat telt als 0. Fase 2 draait zodra minstens één gebouwde regel een gewicht > 0 heeft. `service.py` had geen vaste verwijzing naar Z1 en is niet gewijzigd.
+
+**Testresultaat:** `pytest`: 136 geslaagd, 0 overgeslagen (ongeveer 3 min 20 s). Geen bestaande test aangepast.
+
+**Open punten:** geen.
+
 ## Geblokkeerd
 
 Niets.
