@@ -32,6 +32,7 @@ ZachteRegel = Callable[
 ZACHTE_REGELS: dict[str, ZachteRegel] = {
     "Z1": constraints.z1_tussenuren_klassen,
     "Z2": constraints.z2_tussenuren_leraren,
+    "Z3": constraints.z3_vak_een_keer_per_dag,
 }
 
 # Alle zachte regels uit (ook de nog niet gebouwde), bijvoorbeeld voor fase 1.

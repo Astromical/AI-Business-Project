@@ -15,6 +15,7 @@ STANDAARD_PAD = "data/rooster.db"
 ZACHTE_REGEL_NAMEN: dict[str, str] = {
     "Z1": "Tussenuren klassen",
     "Z2": "Tussenuren leraren",
+    "Z3": "Dubbele vakuren",
 }
 
 

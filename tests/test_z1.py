@@ -41,7 +41,7 @@ def test_klein_geval_beste_rooster_heeft_geen_tussenuren(klein_probleem):
 def test_z1_kiest_het_rooster_zonder_tussenuur():
     # drie vrije uren, twee lessen: uur 1 en 3 zou een tussenuur geven
     data = _een_dag(frozenset())
-    resultaat = solve(data, Instellingen(10))
+    resultaat = solve(data, Instellingen(10, ALLEEN_Z1))
     assert sorted(t.tijdslot_id for t in resultaat.toewijzingen) != [1, 3]
     assert resultaat.strafscore == 0
 

@@ -154,11 +154,27 @@ def _tel_gaten(
     return aantal
 
 
+def tel_dubbele_vakken(
+    data: ProbleemData, toewijzingen: tuple[Toewijzing, ...]
+) -> dict[str, int]:
+    """Tel per klas de lesuren die een vak voor de tweede (derde, ...) keer op een dag geven."""
+    aantal: dict[tuple[str, str, str], int] = defaultdict(int)
+    for t in toewijzingen:
+        slot = data.tijdslot_per_id.get(t.tijdslot_id)
+        if slot is not None:
+            aantal[t.lesuur.klas, t.lesuur.vak, slot.dag] += 1
+    dubbel = dict.fromkeys(data.klassen, 0)
+    for (klas, _, _), n in aantal.items():
+        dubbel[klas] = dubbel.get(klas, 0) + max(0, n - 1)
+    return dubbel
+
+
 def tel_per_regel(data: ProbleemData, toewijzingen: tuple[Toewijzing, ...]) -> dict[str, int]:
     """Het aantal overtredingen per zachte regel, zonder gewicht."""
     return {
         "Z1": sum(tel_tussenuren(data, toewijzingen).values()),
         "Z2": sum(tel_tussenuren_leraren(data, toewijzingen).values()),
+        "Z3": sum(tel_dubbele_vakken(data, toewijzingen).values()),
     }
 
 

@@ -439,6 +439,18 @@ Teamkeuzes (30 oktober 2026): zware vakken voor Z4 = alleen wiskunde; standaardg
 
 **Open punten:** de grote variant met Z1 en Z2 samen is nog niet gemeten; dat gebeurt in S4.5.
 
+### S4.3 · Vak niet twee keer op één dag (Z3) (30 oktober 2026)
+
+**Bestanden:** `src/constraints.py` (`z3_vak_een_keer_per_dag`: per klas, vak en dag een `IntVar` gelijk aan `max(0, n − 1)` via `AddMaxEquality`; groepen met maar één lesuur per week krijgen geen variabele), `src/solver.py` (Z3 in `ZACHTE_REGELS`), `src/checker.py` (`tel_dubbele_vakken`, Z3 in `tel_per_regel`), `src/ui.py` (schuifregelaar en telling "Dubbele vakuren"), nieuw `tests/test_z3.py`.
+
+**Aangepaste tests:** `tests/test_z1.py::test_z1_kiest_het_rooster_zonder_tussenuur` geeft nu `{"Z1": 10}` mee (twee uur hetzelfde vak op één dag is daar onvermijdelijk, dus Z3 gaf straf 5). De zijbalktest in `tests/test_service.py` zet nu alle schuifregelaars uit `ZACHTE_REGEL_NAMEN` op 0.
+
+**Testresultaat:** `pytest`: 146 tests; in de volledige run faalde alleen de hierboven aangepaste Z1-test, die daarna apart slaagt (7 van 7 in `tests/test_z1.py`).
+
+**Gemeten tijdens de testrun:** voorbeelddata met Z1 en Z2 (Z3 uit): `optimaal` in 11,4 s; grote variant met alleen Z1: `geldig`, 47,2 s, strafscore 640.
+
+**Open punten:** de voorbeelddata met alle regels samen wordt gemeten in S4.5.
+
 ## Geblokkeerd
 
 Niets.

@@ -102,6 +102,32 @@ def z2_tussenuren_leraren(
     return _tussenuren(model, x, data, lambda uur: uur.leraar_id, leraren)
 
 
+def z3_vak_een_keer_per_dag(
+    model: cp_model.CpModel, x: Variabelen, data: ProbleemData
+) -> list[cp_model.IntVar]:
+    """Z3: per klas, vak en dag een straf van max(0, n - 1) voor n lesuren van dat vak.
+
+    De straf is met AddMaxEquality exact gelijk aan max(0, n - 1), niet alleen een ondergrens.
+    """
+    vak = [(uur.klas, uur.vak) for uur in data.lesuren]
+    totaal: dict[tuple[str, str], int] = defaultdict(int)
+    for sleutel in vak:
+        totaal[sleutel] += 1
+    dag = {slot.id: slot.dag for slot in data.tijdslots}
+    groepen = _groepeer(x, lambda l, s, r: (vak[l], dag[s]))
+    straf: list[cp_model.IntVar] = []
+    for ((klas, naam), d), vars_ in groepen.items():
+        n_max = totaal[klas, naam]
+        if n_max < 2:  # één lesuur per week kan nooit dubbel staan
+            continue
+        n = model.NewIntVar(0, n_max, f"n_{klas}_{naam}_{d}")
+        model.Add(n == sum(vars_))
+        dubbel = model.NewIntVar(0, n_max - 1, f"dubbel_{klas}_{naam}_{d}")
+        model.AddMaxEquality(dubbel, [n - 1, 0])
+        straf.append(dubbel)
+    return straf
+
+
 def _tussenuren(
     model: cp_model.CpModel,
     x: Variabelen,
