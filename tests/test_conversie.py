@@ -200,6 +200,29 @@ def test_webuntis_meldt_wat_niet_past():
         assert stukje in teksten
 
 
+def test_parallelle_vakken_komen_in_een_eigen_groep():
+    blokken = [
+        _blok("09:00", "12:00", "Groot"),
+        _blok("13:00", "15:00", "Groot"),
+        _blok("09:00", "10:00", "Keuze", docenten=("Peters",)),
+        _blok("15:00", "16:00", "Los", docenten=("Maes",)),
+    ]
+    rijen = converteer("x", json.dumps(_webuntis(blokken)).encode()).rijen
+    assert {(r.klas, r.vak, r.uren_per_week) for r in rijen} == {
+        ("9X", "Groot", 5),
+        ("9X-2", "Keuze", 1),
+        ("9X", "Los", 1),
+    }
+
+
+def test_groepen_veranderen_niet_tussen_twee_keer_omzetten():
+    blokken = [_blok("09:00", "11:00", f"Vak{i}", docenten=(f"D{i}",)) for i in range(4)]
+    inhoud = json.dumps(_webuntis(blokken)).encode()
+    eerste = converteer("x", inhoud).rijen
+    assert eerste == converteer("x", inhoud).rijen
+    assert len({r.klas for r in eerste}) == 4
+
+
 def test_webuntis_van_meer_dan_een_week_wordt_gemeld():
     uitkomst = converteer("x", json.dumps(_webuntis([_blok("09:00", "10:00")], dagen=14)).encode())
     assert any("14 dagen" in m.tekst for m in uitkomst.meldingen)

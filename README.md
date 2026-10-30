@@ -119,6 +119,8 @@ Zo is er altijd een werkbaar rooster zodra fase 1 er één vindt; fase 2 kan het
 
 Het tijdstip van een les vervalt, want dat kiest de solver. Het aantal uren blijft nodig: dat komt uit een urenkolom of wordt opgeteld uit de start- en eindtijden. Wat niet past, zoals gedeelde lessen of overlappende blokken, wordt gemeld en niet stilletjes aangepast.
 
+Parallelle vakken uit een WebUntis-rooster komen in aparte groepen, bijvoorbeeld `3ITAI` en `3ITAI-2`, omdat een klas in het model maar één les tegelijk volgt. De solver houdt daarna niet tegen dat een vak uit `3ITAI-2` samenvalt met een vak uit `3ITAI` dat dezelfde studenten ook volgen.
+
 Let op: de assistent ziet de inhoud van wat je omzet. Zet echte namen dus alleen om als dat is toegestaan, en zet echte schooldata niet in git.
 
 Op de pagina **Importeren** (beheerder en roostermaker) kan het ook zonder AI: sleep een CSV-, Excel-, JSON- of WebUntis-bestand in de app, bekijk de lessen en meldingen, en klik op **Lessen toevoegen**. Leraren worden op naam herkend of aangemaakt met maximaal 8 uur per dag; een les met dezelfde klas, vak en leraar krijgt de nieuwe uren. Lokalen en tijdslots maak je zelf aan. Is de omzetting onvolledig, dan moet je dat eerst bevestigen.

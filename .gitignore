@@ -10,4 +10,4 @@ __pycache__/
 .pytest_cache/
 
 # Database (wordt lokaal aangemaakt)
-data/rooster.db
+data/*.db

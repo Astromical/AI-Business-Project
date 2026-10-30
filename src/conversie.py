@@ -349,8 +349,8 @@ def _webuntis_meldingen(blokken: list[dict], klas: str, dagen: int) -> list[Meld
         ),
         f"{{}} van {len(blokken)} blokken zijn gedeeld met andere klassen: ze staan nu alleen bij {klas}, "
         "dus de andere klassen ontbreken.": sum(len(_huidig(b, "CLASS")) > 1 for b in blokken),
-        f"{{}} blokken overlappen elkaar: parallelle lessen staan hier als gewone lessen, dus {klas} "
-        "kan te veel uren krijgen.": _overlappingen(blokken),
+        f"{{}} blokken overlappen elkaar: die vakken staan in aparte groepen ({klas}-2, ...). De solver "
+        f"kan ze ook tegelijk met andere lessen van {klas} zetten; controleer dat zelf.": _overlappingen(blokken),
     }
     meldingen = [Melding("fout", tekst.format(n)) for tekst, n in tellers.items() if n]
     if dagen > 7:
@@ -358,6 +358,52 @@ def _webuntis_meldingen(blokken: list[dict], klas: str, dagen: int) -> list[Meld
     meldingen.append(Melding("waarschuwing", "Blokken worden losse lesuren: de solver houdt ze niet bij elkaar."))
     meldingen.append(Melding("waarschuwing", "Onbeschikbaarheid en maximum uren per dag staan niet in dit bestand."))
     return meldingen
+
+
+def _sleutel(blok: dict) -> tuple[str, str]:
+    """Vak en eerste docent van een blok."""
+    vakken, docenten = _huidig(blok, "SUBJECT"), _huidig(blok, "TEACHER")
+    return (_naam(vakken[0]) if vakken else "", _naam(docenten[0]) if docenten else "")
+
+
+def _blokuren(blokken: list[dict]) -> dict[tuple[str, str], float]:
+    """Het aantal uren per vak en docent."""
+    uren: dict[tuple[str, str], float] = {}
+    for blok in blokken:
+        duur = datetime.fromisoformat(blok["duration"]["end"]) - datetime.fromisoformat(blok["duration"]["start"])
+        uren[_sleutel(blok)] = uren.get(_sleutel(blok), 0) + duur.total_seconds() / 3600
+    return uren
+
+
+def _botsingen(blokken: list[dict]) -> dict[tuple[str, str], set[tuple[str, str]]]:
+    """Per vak de vakken die er ergens parallel mee lopen."""
+    botst: dict[tuple[str, str], set[tuple[str, str]]] = {_sleutel(b): set() for b in blokken}
+    for i, een in enumerate(blokken):
+        for ander in blokken[i + 1:]:
+            samen = een["duration"]["start"] < ander["duration"]["end"] and ander["duration"]["start"] < een["duration"]["end"]
+            if samen and _sleutel(een) != _sleutel(ander):
+                botst[_sleutel(een)].add(_sleutel(ander))
+                botst[_sleutel(ander)].add(_sleutel(een))
+    return botst
+
+
+def _verdeel_in_groepen(blokken: list[dict], klas: str) -> dict[tuple[str, str], str]:
+    """Geef elk vak een groep, zodat parallelle vakken nooit in dezelfde groep zitten.
+
+    Een klas kan in het model maar één les tegelijk volgen; parallelle lessen krijgen daarom
+    een eigen groep. De groep met de meeste uren houdt de naam van de klas.
+    """
+    botst, uren = _botsingen(blokken), _blokuren(blokken)
+    nummer: dict[tuple[str, str], int] = {}
+    for vak in sorted(botst, key=lambda v: (-len(botst[v]), -uren[v], v)):
+        bezet = {nummer[ander] for ander in botst[vak] if ander in nummer}
+        nummer[vak] = next(n for n in range(len(botst) + 1) if n not in bezet)
+    per_groep: dict[int, float] = {}
+    for vak, groep in nummer.items():
+        per_groep[groep] = per_groep.get(groep, 0) + uren[vak]
+    volgorde = sorted(per_groep, key=lambda g: (-per_groep[g], g))
+    namen = {g: klas if i == 0 else f"{klas}-{i + 1}" for i, g in enumerate(volgorde)}
+    return {vak: namen[groep] for vak, groep in nummer.items()}
 
 
 def _uit_webuntis(gegevens: dict, standaard_lokaal: str) -> Conversie:
@@ -374,11 +420,12 @@ def _uit_webuntis(gegevens: dict, standaard_lokaal: str) -> Conversie:
     blokken = [b for b in alle if b.get("status") != "CANCELLED"]
     if not blokken:
         raise ConversieFout("In dit rooster staan geen lessen.")
+    groepen = _verdeel_in_groepen(blokken, klas)
     rijen = [
         {
-            "klas": klas,
-            "vak": _naam(_huidig(b, "SUBJECT")[0]) if _huidig(b, "SUBJECT") else "",
-            "leraar": _naam(_huidig(b, "TEACHER")[0]) if _huidig(b, "TEACHER") else "",
+            "klas": groepen[_sleutel(b)],
+            "vak": _sleutel(b)[0],
+            "leraar": _sleutel(b)[1],
             "start": b["duration"]["start"],
             "einde": b["duration"]["end"],
         }
