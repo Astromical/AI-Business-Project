@@ -176,26 +176,55 @@ def _voorbeeldkeuze(pad: str) -> None:
             st.toast(f"{keuzes[keuze][0]} geladen.", icon=":material/check:")
 
 
-def _geavanceerd(pad: str) -> str:
-    """Databasepad en database leegmaken, standaard ingeklapt; geef het pad terug."""
+def _geavanceerd(pad: str, met_regels: bool, database: bool) -> tuple[str, Instellingen | None]:
+    """Ingeklapt blok met de regels (op de pagina Rooster) en de database; geef pad en instellingen."""
+    instellingen = None
     with st.expander("Geavanceerd", icon=":material/settings:"):
-        pad = st.text_input(
-            "Databasepad", value=pad, key="pad_invoer",
-            help="Het bestand waarin alle gegevens staan. Meestal hoef je dit niet te veranderen.",
-        )
-        st.session_state["pad"] = pad
-        zeker = st.checkbox("Ik weet zeker dat ik alles wil wissen")
-        if st.button("Database leegmaken", disabled=not zeker, width="stretch"):
-            service.maak_leeg(pad)
-            _wis_berekening()
-            st.toast("Database leeggemaakt.", icon=":material/check:")
+        if met_regels:
+            instellingen = _regelinstellingen()
+        if met_regels and database:
+            st.divider()
+        if database:
+            pad = _database(pad)
+    return pad, instellingen
+
+
+def _database(pad: str) -> str:
+    """Databasepad en database leegmaken; geef het pad terug."""
+    st.markdown("**Database**")
+    pad = st.text_input(
+        "Databasepad", value=pad, key="pad_invoer",
+        help="Het bestand waarin alle gegevens staan. Meestal hoef je dit niet te veranderen.",
+    )
+    st.session_state["pad"] = pad
+    zeker = st.checkbox("Ik weet zeker dat ik alles wil wissen")
+    if st.button("Database leegmaken", disabled=not zeker, width="stretch"):
+        service.maak_leeg(pad)
+        _wis_berekening()
+        st.toast("Database leeggemaakt.", icon=":material/check:")
     return pad
 
 
-def _beheerknoppen(pad: str) -> str:
-    """De onderdelen die de hele database raken; geef het pad terug."""
-    _voorbeeldkeuze(pad)
-    return _geavanceerd(pad)
+def _regelinstellingen() -> Instellingen:
+    """Schuifregelaars voor de verbetertijd en de gewichten van de zachte regels."""
+    standaard = laad_instellingen()
+    st.markdown("**Regels en rekentijd**")
+    tijdslimiet = st.slider(
+        "Tijd om te verbeteren (seconden)", 1, 120, int(standaard.tijdslimiet_s),
+        key="tijdslimiet_s", help="Loopt pas zodra er een geldig rooster is gevonden.",
+    )
+    gewichten = dict(standaard.gewichten)
+    for regel, naam in ZACHTE_REGEL_NAMEN.items():
+        gewichten[regel] = st.slider(
+            f"Gewicht {naam.lower()} ({regel})", 0, 20, standaard.gewichten.get(regel, 0),
+            key=f"gewicht_{regel.lower()}", help="0 zet deze regel uit.",
+        )
+    zwaar = ", ".join(standaard.zware_vakken) or "geen"
+    st.caption(
+        f"Zware vakken (Z4): {zwaar}. Zoeken naar een eerste geldig rooster duurt hoogstens "
+        f"{standaard.max_tijd_zoeken_s:.0f} seconden. Beide instelbaar in config.toml."
+    )
+    return replace(standaard, tijdslimiet_s=float(tijdslimiet), gewichten=gewichten)
 
 
 def _kopregel(gebruiker: Gebruiker) -> None:
@@ -207,45 +236,28 @@ def _kopregel(gebruiker: Gebruiker) -> None:
         st.rerun()
 
 
-def zijbalk() -> str:
-    """Toon de kopregel en, voor de roostermaker, de databaseknoppen; geef het pad terug."""
+def _zijbalk(met_regels: bool) -> tuple[str, Instellingen | None]:
+    """Kopregel, voorbeelddata en het blok Geavanceerd; geef pad en (eventueel) instellingen."""
     pad = database_pad()
     gebruiker = huidige_gebruiker()
     if gebruiker is None:
-        return pad
+        return pad, None
     _kopregel(gebruiker)
-    if mag(gebruiker.rol, "demodata"):
-        with st.sidebar:
-            pad = _beheerknoppen(pad)
-    return pad
-
-
-def instellingen_zijbalk() -> Instellingen:
-    """Toon schuifregelaars voor verbetertijd en de gewichten; start vanuit config.toml."""
-    standaard = laad_instellingen()
+    database = mag(gebruiker.rol, "demodata")
+    if not (database or met_regels):
+        return pad, None
     with st.sidebar:
-        st.header("Instellingen")
-        tijdslimiet = st.slider(
-            "Tijd om te verbeteren (seconden)",
-            1,
-            120,
-            int(standaard.tijdslimiet_s),
-            key="tijdslimiet_s",
-            help="Loopt pas zodra er een geldig rooster is gevonden.",
-        )
-        gewichten = dict(standaard.gewichten)
-        for regel, naam in ZACHTE_REGEL_NAMEN.items():
-            gewichten[regel] = st.slider(
-                f"Gewicht {naam.lower()} ({regel})",
-                0,
-                20,
-                standaard.gewichten.get(regel, 0),
-                key=f"gewicht_{regel.lower()}",
-            )
-        zwaar = ", ".join(standaard.zware_vakken) or "geen"
-        st.caption(f"Zware vakken (Z4, instelbaar in config.toml): {zwaar}.")
-        st.caption(
-            f"Zoeken naar een eerste geldig rooster duurt hoogstens "
-            f"{standaard.max_tijd_zoeken_s:.0f} seconden (instelbaar in config.toml)."
-        )
-    return replace(standaard, tijdslimiet_s=float(tijdslimiet), gewichten=gewichten)
+        if database:
+            _voorbeeldkeuze(pad)
+        return _geavanceerd(pad, met_regels, database)
+
+
+def zijbalk() -> str:
+    """Toon de kopregel en, voor de roostermaker, de databaseknoppen; geef het pad terug."""
+    return _zijbalk(met_regels=False)[0]
+
+
+def zijbalk_met_regels() -> tuple[str, Instellingen]:
+    """Zoals zijbalk, met de regels en de rekentijd in het blok Geavanceerd."""
+    pad, instellingen = _zijbalk(met_regels=True)
+    return pad, instellingen or laad_instellingen()

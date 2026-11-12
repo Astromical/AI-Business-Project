@@ -4,13 +4,12 @@ import streamlit as st
 
 from src import service
 from src.auth import mag
-from src.ui import ZACHTE_REGEL_NAMEN, instellingen_zijbalk, link_naar, vereis_recht, zijbalk
+from src.ui import ZACHTE_REGEL_NAMEN, link_naar, vereis_recht, zijbalk_met_regels
 from src.views import SOORTEN, keuzes, rooster_csv, rooster_stijl
 
 st.set_page_config(page_title="Rooster", layout="wide")
 gebruiker = vereis_recht("rooster")
-pad = zijbalk()
-instellingen = instellingen_zijbalk()
+pad, instellingen = zijbalk_met_regels()
 
 st.title("Rooster")
 

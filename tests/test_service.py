@@ -243,3 +243,14 @@ def test_dataset_is_te_kiezen_in_de_zijbalk(pad, tmp_path, monkeypatch):
     at = next(b for b in at.sidebar.button if b.label == "Voorbeeld laden").click().run()
     assert not at.exception
     assert service.laad(pad)[0].klassen == ("9Z",)
+
+
+def test_regels_staan_in_het_blok_geavanceerd(pad):
+    service.vul_voorbeeld(pad, "voorbeeld")
+    at = _pagina(pad)
+    assert not at.exception
+    geavanceerd = next(e for e in at.sidebar.expander if e.label == "Geavanceerd")
+    sleutels = {s.key for s in geavanceerd.slider}
+    assert {"tijdslimiet_s", "gewicht_z1", "gewicht_z4"} <= sleutels
+    assert "Database leegmaken" in [b.label for b in geavanceerd.button]
+    assert not at.sidebar.header  # geen losse kop "Instellingen" meer

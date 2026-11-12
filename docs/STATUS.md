@@ -672,6 +672,16 @@ Op verzoek van het team, op branch `feature/conversie`. De echte WebUntis-JSON v
 - Labo en theorie zijn niet gescheiden; alle lessen staan in een gewoon lokaal.
 - Echte docentcodes staan nu lokaal in `data/datasets/` en in `data/rooster.db`, niet in git.
 
+### Regels onder Geavanceerd (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. De verbetertijd en de gewichten van de zachte regels Z1-Z4 staan niet meer als losse groep "Instellingen" in de zijbalk. Op de pagina Rooster staan ze nu bovenaan in het blok **Geavanceerd**, boven de database. Op de andere pagina's bevat dat blok alleen de database.
+
+**Bestanden:** `src/ui.py` (`zijbalk_met_regels` vervangt `instellingen_zijbalk`), `pages/2_Rooster.py`, `README.md`, `tests/test_service.py`.
+
+**Testresultaat:** volledige suite 259 geslaagd; nieuw: `test_regels_staan_in_het_blok_geavanceerd`.
+
+**Open punten:** de harde regels (H1-H7) zijn niet aan of uit te zetten in de app; dat kan alleen in de code (`uitgeschakeld`).
+
 ## Geblokkeerd
 
 Niets.
