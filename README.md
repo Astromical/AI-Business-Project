@@ -110,22 +110,11 @@ Zo is er altijd een werkbaar rooster zodra fase 1 er één vindt; fase 2 kan het
 
 `--variant groot` (in de app: **Voorbeelddata** › **Grote school**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten met alle zachte regels op hun standaardgewicht: zoeken naar een geldig rooster duurt ongeveer 15 seconden; daarna verbetert de solver 30 seconden, dus in totaal ongeveer 45 seconden. Het resultaat is een werkbaar rooster met status `geldig` en nog strafpunten (in één meting 2662: 88 tussenuren voor klassen, 281 voor leraren, 71 dubbele vakuren en 11 keer wiskunde in het laatste uur; het verschilt per run). Met meer verbetertijd in de zijbalk worden dat er minder; in een eerdere meting met alleen Z1 en 90 seconden was het rooster na ongeveer 54 seconden optimaal (0 tussenuren). Handig om te laten zien wat de verbetertijd doet.
 
-## Roosters omzetten (MCP)
+## Lessen importeren
 
-`mcp_server.py` is een MCP-server die roosters en lesgegevens omzet naar één vast formaat: `klas, vak, leraar, uren_per_week, soort_lokaal`. Claude Code vindt de server via `.mcp.json`.
-
-| Tool | Wat het doet |
-| --- | --- |
-| `formaat` | Toont het doelformaat en de kolomnamen die vanzelf herkend worden |
-| `bekijk_bestand` | Toont soort bestand, kolommen en voorbeeldrijen |
-| `converteer_bestand` | Zet CSV, TSV, Excel (.xlsx), JSON of WebUntis-JSON om, eventueel met een eigen kolomkoppeling |
-| `converteer_rijen` | Controleert rijen die de AI-assistent zelf uit een PDF, foto of tekst heeft gehaald |
-
-Het tijdstip van een les vervalt, want dat kiest de solver. Het aantal uren blijft nodig: dat komt uit een urenkolom of wordt opgeteld uit de start- en eindtijden. Wat niet past, zoals gedeelde lessen of overlappende blokken, wordt gemeld en niet stilletjes aangepast.
+Op de pagina **Importeren** zet de app CSV, TSV, Excel (.xlsx), JSON en WebUntis-JSON om naar één vast formaat: `klas, vak, leraar, uren_per_week, soort_lokaal`. Kolomnamen als "docent", "groep" of "lesuren" worden vanzelf herkend. Het tijdstip van een les vervalt, want dat kiest de solver. Het aantal uren komt uit een urenkolom of wordt opgeteld uit de start- en eindtijden. Wat niet past, zoals gedeelde lessen of overlappende blokken, wordt gemeld en niet stilletjes aangepast. PDF en foto's worden niet gelezen.
 
 Parallelle vakken uit een WebUntis-rooster komen in aparte groepen, bijvoorbeeld `3ITAI` en `3ITAI-2`, omdat een klas in het model maar één les tegelijk volgt. De solver houdt daarna niet tegen dat een vak uit `3ITAI-2` samenvalt met een vak uit `3ITAI` dat dezelfde studenten ook volgen.
-
-Let op: de assistent ziet de inhoud van wat je omzet. Zet echte namen dus alleen om als dat is toegestaan, en zet echte schooldata niet in git.
 
 Op de pagina **Importeren** (roostermaker) kan het ook zonder AI: sleep een CSV-, Excel-, JSON- of WebUntis-bestand in de app, bekijk de lessen en meldingen, en klik op **Lessen toevoegen**. Leraren worden op naam herkend of aangemaakt met maximaal 8 uur per dag; een les met dezelfde klas, vak en leraar krijgt de nieuwe uren. Ontbreken er tijdslots of lokalen, dan vult de import die aan, zonder iets te wissen: tot 8 uur per dag en automatische lokalen die je daarna kunt hernoemen. Upload op een lege database is dus genoeg om een rooster te berekenen. Is de omzetting onvolledig, dan moet je dat eerst bevestigen.
 

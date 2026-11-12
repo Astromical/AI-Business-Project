@@ -1,9 +1,7 @@
 """Tests voor het omzetten van allerlei invoer naar de lessen-CSV (met verzonnen gegevens)."""
 
-import asyncio
 import io
 import json
-import sys
 from datetime import time
 from pathlib import Path
 
@@ -388,49 +386,3 @@ def test_kapot_bestand_geeft_melding_en_geen_knop(pad):
     assert not at.exception
     assert any("PDF" in e.value for e in at.error)
     assert not [b for b in at.button if b.label == "Lessen toevoegen"]
-
-
-# --- MCP ---
-
-
-@pytest.fixture
-def mcp_server():
-    sys.path.insert(0, str(ROOT))
-    import mcp_server as module
-
-    return module
-
-
-def _roep(mcp_server, naam, **argumenten):
-    resultaat = asyncio.run(mcp_server.server.call_tool(naam, argumenten))
-    assert not resultaat.is_error, resultaat
-    return resultaat.structured_content or json.loads(resultaat.content[0].text)
-
-
-def test_mcp_bied_de_vier_tools_aan(mcp_server):
-    namen = {t.name for t in asyncio.run(mcp_server.server.list_tools())}
-    assert namen == {"formaat", "bekijk_bestand", "converteer_bestand", "converteer_rijen"}
-
-
-def test_mcp_bekijkt_en_converteert_een_bestand(mcp_server, tmp_path):
-    bron = tmp_path / "bron.csv"
-    bron.write_text("Groepje;Vak;Docent;Uren\n1A;wiskunde;Jan;4\n", encoding="utf-8")
-    bekeken = _roep(mcp_server, "bekijk_bestand", pad=str(bron))
-    assert "klas" not in bekeken["herkend"] and bekeken["kolommen"][0] == "Groepje"
-    doel = tmp_path / "uit.csv"
-    uit = _roep(mcp_server, "converteer_bestand", pad=str(bron), doel_pad=str(doel), kolommen={"klas": "Groepje"})
-    assert uit["lessen"] == 1 and doel.read_text(encoding="utf-8") == naar_csv((RIJ,))
-
-
-def test_mcp_overschrijft_niet_zomaar(mcp_server, tmp_path):
-    doel = tmp_path / "uit.csv"
-    doel.write_text("belangrijk", encoding="utf-8")
-    rijen = [{"klas": "1A", "vak": "wiskunde", "leraar": "Jan", "uren": 4}]
-    uit = _roep(mcp_server, "converteer_rijen", rijen=rijen, doel_pad=str(doel))
-    assert "bestaat al" in uit["fout"] and doel.read_text(encoding="utf-8") == "belangrijk"
-    assert _roep(mcp_server, "converteer_rijen", rijen=rijen, doel_pad=str(doel), overschrijven=True)["lessen"] == 1
-
-
-def test_mcp_geeft_fouten_als_tekst(mcp_server, tmp_path):
-    assert "fout" in _roep(mcp_server, "converteer_bestand", pad=str(tmp_path / "bestaat_niet.csv"))
-    assert "hoeveel uur" in _roep(mcp_server, "converteer_rijen", rijen=[{"klas": "1A", "vak": "x", "leraar": "J"}])["fout"]

@@ -267,8 +267,7 @@ def _soort_bestand(naam: str, inhoud: bytes) -> str:
     begin = inhoud[:8].lstrip()
     if begin.startswith(b"%PDF"):
         raise ConversieFout(
-            "Een PDF kan niet rechtstreeks gelezen worden. Laat een AI-assistent de rijen eruit "
-            "halen en geef ze aan de MCP-tool converteer_rijen, of maak er eerst een Excel van."
+            "Een PDF kan niet gelezen worden. Zet de lessen in een CSV- of Excel-bestand en upload dat."
         )
     if inhoud[:4] == b"PK\x03\x04":
         return "excel"

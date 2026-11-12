@@ -717,6 +717,16 @@ Op verzoek van het team, op branch `feature/conversie`.
 - Wie de link met `?sessie=` heeft, is tot de code verloopt ingelogd als die gebruiker. Een gewijzigd wachtwoord maakt oude codes niet ongeldig.
 - `test_pagina_berekent_rooster` en de keuzelijst lezen de echte map `data/datasets/`; zonder die map werkt alles ook.
 
+### MCP verwijderd (12 november 2026)
+
+Teamkeuze, op branch `feature/conversie`: de pagina Importeren zet CSV, Excel, JSON en WebUntis-JSON zelf om, en PDF of foto's hoeven niet. De MCP-server voegt dan niets meer toe.
+
+**Bestanden:** verwijderd: `mcp_server.py`, `.mcp.json`. Gewijzigd: `requirements.txt` (`mcp` weg), `src/conversie.py` (de melding bij een PDF verwijst niet meer naar MCP), `tests/test_conversie.py` (4 MCP-tests weg), `README.md` (hoofdstuk "Lessen importeren" in plaats van "Roosters omzetten (MCP)").
+
+**Testresultaat:** volledige suite 260 geslaagd (264 min de 4 MCP-tests).
+
+**Open punten:** het pakket `mcp` staat nog in `.venv`; het wordt niet meer gebruikt.
+
 ## Geblokkeerd
 
 Niets.
