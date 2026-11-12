@@ -573,6 +573,18 @@ Op verzoek van het team, op branch `feature/conversie`: één database, en een u
 
 **Open punten:** de automatische lokalen zijn geen echte lokalen en krijgen geen namen uit het bestand. Niet in de browser getest.
 
+### Tijdtests meten de zoektijd (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. Dit lost het open punt "2 tijdtests" uit "Rollen en inloggen" op.
+
+**Bestanden:** `tests/test_solver.py`, `tests/test_h5_h6.py`. De solver is niet gewijzigd.
+
+**Wat er veranderd is:** `test_voorbeelddata_binnen_30_seconden` en `test_voorbeelddata_met_h5_h6_blijft_oplosbaar` controleren nu `tijd_zoeken_s < 30` in plaats van `oplostijd_s < 30`. Fase 2 krijgt zelf al de tijdslimiet van 30 s, dus de totale tijd kon bijna nooit onder 30 s blijven. PLAN.md vraagt "binnen 30 seconden een geldig rooster", en dat is de tijd van fase 1.
+
+**Testresultaat:** vóór de wijziging faalden beide tests (status `optimaal`, strafscore 0, zoeken 5,1 s, totaal 30,9 s). Na de wijziging: volledige suite 250 geslaagd in 8 minuten.
+
+**Open punten:** de totale looptijd (zoeken plus verbeteren) wordt door geen enkele test begrensd.
+
 ## Geblokkeerd
 
 Niets.

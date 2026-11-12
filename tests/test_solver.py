@@ -61,7 +61,7 @@ def test_voorbeelddata_binnen_30_seconden(tmp_path):
     con.close()
     resultaat = solve(data, Instellingen(30))
     assert resultaat.status in ("optimaal", "geldig")
-    assert resultaat.oplostijd_s < 30
+    assert resultaat.tijd_zoeken_s < 30  # eerste geldige rooster; fase 2 krijgt zelf de tijdslimiet
     assert len(resultaat.toewijzingen) == 144
     assert max(Counter((t.lesuur.klas, t.tijdslot_id) for t in resultaat.toewijzingen).values()) == 1
 
