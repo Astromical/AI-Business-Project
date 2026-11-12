@@ -223,6 +223,16 @@ def test_alleen_de_roostermaker_ziet_de_databaseknoppen(pad):
     assert "Database leegmaken" in [b.label for b in roostermaker.button]
 
 
+def test_roostermaker_laadt_een_gekozen_voorbeeld(pad):
+    service.maak_eerste_roostermaker(pad, "baas", WACHTWOORD)
+    at = log_in_op_pagina(_pagina("2_Rooster.py"), pad, "roostermaker").run()
+    at.sidebar.radio(key="voorbeeld_variant").set_value("onmogelijk").run()
+    at = next(b for b in at.sidebar.button if b.label == "Voorbeeld laden").click().run()
+    assert not at.exception
+    assert service.aantallen(service.laad(pad)[0])["Klassen"] == 6
+    assert any("Onmogelijk rooster geladen" in t.value for t in at.toast)
+
+
 def test_verwijderd_account_verliest_meteen_de_toegang(pad):
     service.vul_voorbeeld(pad, "voorbeeld")
     at = log_in_op_pagina(_pagina("2_Rooster.py"), pad, "roostermaker").run()
@@ -295,7 +305,6 @@ def test_eerste_start_maakt_een_roostermaker_en_logt_in(pad):
     assert not at.exception
     assert at.title[0].value == "Schoolrooster-solver"
     assert at.subheader[0].value == "Roostermaker"  # de rol staat linksboven
-    assert any("Ingelogd als baas" in c.value for c in at.caption)
     assert not any("Uitloggen" in b.label for b in at.sidebar.button)
 
 

@@ -20,7 +20,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-De app opent in de browser. Bij de eerste start maak je een roostermaker aan. Kies daarna in de zijbalk **Voorbeelddata laden** (of vul zelf gegevens in op de pagina Gegevens) en ga naar de pagina **Rooster**. De database staat standaard in `data/rooster.db`; die wordt aangemaakt en zit niet in git.
+De app opent in de browser. Bij de eerste start maak je een roostermaker aan. Open daarna in de zijbalk **Voorbeelddata**, kies een voorbeeld en klik op **Voorbeeld laden** (of vul zelf gegevens in op de pagina Gegevens) en ga naar de pagina **Rooster**. De database staat standaard in `data/rooster.db`; die wordt aangemaakt en zit niet in git.
 
 Streamlit is standaard ook bereikbaar vanaf andere toestellen op hetzelfde netwerk, en wie de app als eerste opent op een database zonder accounts wordt roostermaker. Gebruik daarom `streamlit run app.py --server.address localhost` als alleen jij erbij hoeft.
 
@@ -54,7 +54,7 @@ python -m src.cli check                     # berekenen en onafhankelijk control
 
 Een aparte rol beheerder valt buiten dit project. Accounts met de oude rol beheerder worden bij het openen van de database roostermaker.
 
-De navigatie toont alleen de pagina's van je rol, en elke pagina controleert de rol opnieuw. De rol wordt bij elke klik uit de database gelezen, dus een wijziging geldt meteen. Wachtwoorden staan alleen als scrypt-hash in de tabel `gebruiker`. Accounts blijven staan bij "Database leegmaken" en bij het laden van voorbeelddata, maar de koppeling met een leraar valt dan weg en moet je opnieuw leggen op de pagina **Gebruikers**.
+De navigatie toont alleen de pagina's van je rol, en elke pagina controleert de rol opnieuw. De rol wordt bij elke klik uit de database gelezen, dus een wijziging geldt meteen. Wachtwoorden staan alleen als scrypt-hash in de tabel `gebruiker`. Accounts blijven staan bij "Database leegmaken" (onder **Geavanceerd** in de zijbalk) en bij het laden van voorbeelddata, maar de koppeling met een leraar valt dan weg en moet je opnieuw leggen op de pagina **Gebruikers**.
 
 ## De pagina's
 
@@ -106,7 +106,7 @@ Zo is er altijd een werkbaar rooster zodra fase 1 er één vindt; fase 2 kan het
 
 ## Grote variant
 
-`--variant groot` (in de app: **Groot voorbeeld laden (traag)**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten met alle zachte regels op hun standaardgewicht: zoeken naar een geldig rooster duurt ongeveer 15 seconden; daarna verbetert de solver 30 seconden, dus in totaal ongeveer 45 seconden. Het resultaat is een werkbaar rooster met status `geldig` en nog strafpunten (in één meting 2662: 88 tussenuren voor klassen, 281 voor leraren, 71 dubbele vakuren en 11 keer wiskunde in het laatste uur; het verschilt per run). Met meer verbetertijd in de zijbalk worden dat er minder; in een eerdere meting met alleen Z1 en 90 seconden was het rooster na ongeveer 54 seconden optimaal (0 tussenuren). Handig om te laten zien wat de verbetertijd doet.
+`--variant groot` (in de app: **Voorbeelddata** › **Grote school**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten met alle zachte regels op hun standaardgewicht: zoeken naar een geldig rooster duurt ongeveer 15 seconden; daarna verbetert de solver 30 seconden, dus in totaal ongeveer 45 seconden. Het resultaat is een werkbaar rooster met status `geldig` en nog strafpunten (in één meting 2662: 88 tussenuren voor klassen, 281 voor leraren, 71 dubbele vakuren en 11 keer wiskunde in het laatste uur; het verschilt per run). Met meer verbetertijd in de zijbalk worden dat er minder; in een eerdere meting met alleen Z1 en 90 seconden was het rooster na ongeveer 54 seconden optimaal (0 tussenuren). Handig om te laten zien wat de verbetertijd doet.
 
 ## Roosters omzetten (MCP)
 

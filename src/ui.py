@@ -128,38 +128,57 @@ def _eerste_roostermaker(pad: str) -> None:
             st.rerun()
 
 
-def _beheerknoppen(pad: str) -> str:
-    """Databasepad en de knoppen die de hele database raken; geef het pad terug."""
-    st.header("Database")
-    pad = st.text_input("Databasepad", value=pad, key="pad_invoer")
-    st.session_state["pad"] = pad
-    if st.button("Voorbeelddata laden"):
-        service.vul_voorbeeld(pad, "voorbeeld")
-        _wis_berekening()
-        st.success("Voorbeelddata geladen.")
-    if st.button("Onmogelijk voorbeeld laden"):
-        service.vul_voorbeeld(pad, "onmogelijk")
-        _wis_berekening()
-        st.success("Onmogelijk voorbeeld geladen.")
-    if st.button("Groot voorbeeld laden (traag)"):
-        service.vul_voorbeeld(pad, "groot")
-        _wis_berekening()
-        st.success("Groot voorbeeld geladen: rekenen duurt langer dan 30 seconden.")
-    st.caption(LABEL)
-    st.divider()
-    zeker = st.checkbox("Ik weet zeker dat ik alles wil wissen")
-    if st.button("Database leegmaken", disabled=not zeker):
-        service.maak_leeg(pad)
-        _wis_berekening()
-        st.success("Database leeggemaakt.")
+# variant -> (naam, uitleg) voor de keuze in de zijbalk
+VOORBEELDEN: dict[str, tuple[str, str]] = {
+    "voorbeeld": ("Gewone school", "6 klassen en 144 lesuren; rekent in enkele seconden."),
+    "onmogelijk": ("Onmogelijk rooster", "Te veel lesuren: toont hoe de app uitlegt wat niet past."),
+    "groot": ("Grote school", "16 klassen en 512 lesuren; rekenen duurt ongeveer 45 seconden."),
+}
+
+
+def _voorbeeldkeuze(pad: str) -> None:
+    """Een voorbeeld kiezen en laden, met uitleg over wat er vervangen wordt."""
+    with st.expander("Voorbeelddata", icon=":material/science:"):
+        variant = st.radio(
+            "Kies een voorbeeld",
+            list(VOORBEELDEN),
+            format_func=lambda v: VOORBEELDEN[v][0],
+            captions=[uitleg for _, uitleg in VOORBEELDEN.values()],
+            key="voorbeeld_variant",
+        )
+        st.caption(f"Vervangt alle lessen, leraren, lokalen en het bewaarde rooster. Accounts blijven. {LABEL}")
+        if st.button("Voorbeeld laden", type="primary", width="stretch"):
+            service.vul_voorbeeld(pad, variant)
+            _wis_berekening()
+            st.toast(f"{VOORBEELDEN[variant][0]} geladen.", icon=":material/check:")
+
+
+def _geavanceerd(pad: str) -> str:
+    """Databasepad en database leegmaken, standaard ingeklapt; geef het pad terug."""
+    with st.expander("Geavanceerd", icon=":material/settings:"):
+        pad = st.text_input(
+            "Databasepad", value=pad, key="pad_invoer",
+            help="Het bestand waarin alle gegevens staan. Meestal hoef je dit niet te veranderen.",
+        )
+        st.session_state["pad"] = pad
+        zeker = st.checkbox("Ik weet zeker dat ik alles wil wissen")
+        if st.button("Database leegmaken", disabled=not zeker, width="stretch"):
+            service.maak_leeg(pad)
+            _wis_berekening()
+            st.toast("Database leeggemaakt.", icon=":material/check:")
     return pad
+
+
+def _beheerknoppen(pad: str) -> str:
+    """De onderdelen die de hele database raken; geef het pad terug."""
+    _voorbeeldkeuze(pad)
+    return _geavanceerd(pad)
 
 
 def _kopregel(gebruiker: Gebruiker) -> None:
     """Bovenaan elke pagina: links de rol in het groot, rechts de knop om uit te loggen."""
     links, rechts = st.columns([5, 1], vertical_alignment="center")
     links.subheader(gebruiker.rol.capitalize(), anchor=False)
-    links.caption(f"Ingelogd als {gebruiker.naam}")
     if rechts.button("Uitloggen", icon=":material/logout:"):
         _vergeet_sessie()
         st.rerun()

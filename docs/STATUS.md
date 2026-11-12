@@ -638,6 +638,23 @@ Op verzoek van het team, op branch `feature/conversie`.
 
 **Open punten:** niet in de browser bekeken. Teamafspraak om na te kijken: CLAUDE.md vraagt dat voorbeelddata "als voorbeeld gelabeld" is; de namen zelf dragen dat label niet meer.
 
+### Rustigere zijbalk voor de database (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`.
+
+**Bestanden:** `src/ui.py`, `README.md`, `tests/test_rollen.py`.
+
+**Wat er veranderd is:**
+
+- "Ingelogd als ..." staat niet meer onder de rol.
+- De drie voorbeeldknoppen zijn één uitklapblok **Voorbeelddata**. Je kiest er Gewone school, Onmogelijk rooster of Grote school, met bij elk een korte uitleg, en klikt op **Voorbeeld laden**. Er staat bij dat het alle gegevens vervangt en de accounts laat staan; `LABEL` staat er ook.
+- Databasepad en Database leegmaken staan in een ingeklapt blok **Geavanceerd**.
+- Meldingen na laden of leegmaken verschijnen als toast.
+
+**Testresultaat:** volledige suite 256 geslaagd. Nieuw: `test_roostermaker_laadt_een_gekozen_voorbeeld`.
+
+**Open punten:** niet in de browser bekeken.
+
 ## Geblokkeerd
 
 Niets.
