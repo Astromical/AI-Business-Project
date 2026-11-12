@@ -682,6 +682,22 @@ Op verzoek van het team, op branch `feature/conversie`. De verbetertijd en de ge
 
 **Open punten:** de harde regels (H1-H7) zijn niet aan of uit te zetten in de app; dat kan alleen in de code (`uitgeschakeld`).
 
+### Duidelijkere meldingen bij lege of onvolledige gegevens (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`.
+
+**Bestanden:** `src/ui.py` (`lege_start`), `app.py`, `pages/2_Rooster.py`, `tests/test_service.py`.
+
+**Wat er veranderd is:**
+
+- Zonder lessen tonen Start en Rooster dezelfde uitleg, zonder rode foutmelding: "Welkom! Voeg eerst lessen toe, dan maakt de app er een weekrooster van.", met links naar Importeren en Gegevens, en voor de roostermaker een tip over Voorbeelddata.
+- Zijn er wel lessen maar ontbreekt er iets, dan noemt de startpagina de fouten zelf in plaats van "De pagina Rooster toont welke".
+- De pagina Rooster toont de uitleg nu zodra er geen lessen zijn, ook als er al tijdslots bestaan.
+
+**Testresultaat:** volledige suite 260 geslaagd; daarna is alleen de welkomstzin aangepast en zijn `tests/test_service.py` en `tests/test_rollen.py` opnieuw gedraaid: 74 geslaagd. Nieuw: `test_startpagina_toont_welke_fouten_er_zijn`.
+
+**Open punten:** niet in de browser bekeken.
+
 ## Geblokkeerd
 
 Niets.

@@ -4,26 +4,24 @@ import streamlit as st
 
 from src import service
 from src.auth import mag
-from src.ui import PAGINAS, huidige_gebruiker, inlogscherm, link_naar, zijbalk
+from src.ui import PAGINAS, huidige_gebruiker, inlogscherm, lege_start, link_naar, zijbalk
 
 
 def _stap_gegevens(pad: str, demodata: bool) -> None:
     """Stap 1: toon wat er al ingevoerd is en waar je gegevens toevoegt."""
     st.subheader("1. Gegevens invoeren")
     data, meldingen = service.laad(pad)
-    if data.lesuren:
-        tellers = service.aantallen(data)
-        st.success(
-            f"Ingevoerd: {tellers['Klassen']} klassen, {tellers['Leraren']} leraren "
-            f"en {tellers['Lesuren']} lesuren per week."
-        )
-    else:
-        uitleg = "Er zijn nog geen lessen. Importeer een bestand of vul de gegevens zelf in."
-        if demodata:
-            uitleg += " Eerst proberen? Laad de voorbeelddata in de zijbalk."
-        st.info(uitleg)
-    if service.heeft_fouten(meldingen):
-        st.error("De gegevens bevatten fouten. De pagina Rooster toont welke.")
+    if not data.lesuren:
+        lege_start(demodata)
+        return
+    tellers = service.aantallen(data)
+    st.success(
+        f"Ingevoerd: {tellers['Klassen']} klassen, {tellers['Leraren']} leraren "
+        f"en {tellers['Lesuren']} lesuren per week."
+    )
+    fouten = [m.tekst for m in meldingen if m.ernst == "fout"]
+    if fouten:
+        st.error("Los dit eerst op, daarna kun je het rooster berekenen:\n\n" + "\n".join(f"- {t}" for t in fouten))
     link_naar("importeren", "Bestand importeren")
     link_naar("gegevens", "Gegevens zelf invullen of aanpassen")
 

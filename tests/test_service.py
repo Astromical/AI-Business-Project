@@ -54,7 +54,8 @@ def _pagina(pad):
 def test_pagina_zonder_gegevens_toont_uitleg(tmp_path):
     at = _pagina(str(tmp_path / "leeg.db"))
     assert not at.exception
-    assert any("nog geen gegevens" in i.value for i in at.info)
+    assert any("Voeg eerst lessen toe" in i.value for i in at.info)
+    assert not at.error  # een lege database is geen fout
 
 
 def test_pagina_knop_uit_bij_fout(pad):
@@ -191,10 +192,11 @@ def test_startpagina_toont_de_stappen_voor_een_lege_database(pad):
     assert [k.value for k in at.subheader] == [
         "Roostermaker", "1. Gegevens invoeren", "2. Rooster berekenen", "3. Rooster delen"
     ]
-    assert any("nog geen lessen" in i.value for i in at.info)
-    assert any("voorbeelddata" in i.value for i in at.info)
+    assert any("Voeg eerst lessen toe" in i.value for i in at.info)
+    assert not at.error  # een lege database is geen fout
+    assert any("Voorbeelddata" in c.value for c in at.caption)
     assert _links(at) == [
-        "Bestand importeren", "Gegevens zelf invullen of aanpassen", "Rooster berekenen",
+        "Lessen importeren uit Excel, CSV of JSON", "Lessen zelf invullen", "Rooster berekenen",
         "Accounts voor leraren beheren",
     ]
 
@@ -254,3 +256,15 @@ def test_regels_staan_in_het_blok_geavanceerd(pad):
     assert {"tijdslimiet_s", "gewicht_z1", "gewicht_z4"} <= sleutels
     assert "Database leegmaken" in [b.label for b in geavanceerd.button]
     assert not at.sidebar.header  # geen losse kop "Instellingen" meer
+
+
+def test_startpagina_toont_welke_fouten_er_zijn(pad):
+    service.vul_voorbeeld(pad, "voorbeeld")
+    service.maak_leeg(pad)
+    con = service.open_database(pad)
+    con.execute("INSERT INTO leraar VALUES ('JAN', 'Jan', 5)")
+    con.execute("INSERT INTO les VALUES ('1A-WIS', 'wiskunde', '1A', 'JAN', 2, 'regulier')")
+    con.commit()
+    con.close()
+    at = _startpagina(pad, "roostermaker")
+    assert any("geen tijdslots" in e.value for e in at.error)

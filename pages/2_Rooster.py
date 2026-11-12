@@ -4,7 +4,7 @@ import streamlit as st
 
 from src import service
 from src.auth import mag
-from src.ui import ZACHTE_REGEL_NAMEN, link_naar, vereis_recht, zijbalk_met_regels
+from src.ui import ZACHTE_REGEL_NAMEN, lege_start, link_naar, vereis_recht, zijbalk_met_regels
 from src.views import SOORTEN, keuzes, rooster_csv, rooster_stijl
 
 st.set_page_config(page_title="Rooster", layout="wide")
@@ -15,13 +15,8 @@ st.title("Rooster")
 
 data, meldingen = service.laad(pad)
 
-if not data.tijdslots and not data.lessen:
-    uitleg = "Er zijn nog geen gegevens. Importeer een bestand of vul de gegevens zelf in."
-    if mag(gebruiker.rol, "demodata"):
-        uitleg += " Eerst proberen? Laad de voorbeelddata in de zijbalk."
-    st.info(uitleg)
-    link_naar("importeren", "Bestand importeren")
-    link_naar("gegevens", "Gegevens zelf invullen")
+if not data.lessen:
+    lege_start(mag(gebruiker.rol, "demodata"))
     st.stop()
 
 kolommen = st.columns(5)

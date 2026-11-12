@@ -90,6 +90,15 @@ def link_naar(recht: Recht, tekst: str | None = None) -> None:
         st.caption(f"Ga in de zijbalk naar {titel}.")
 
 
+def lege_start(demodata: bool) -> None:
+    """Uitleg en links zolang er nog geen lessen zijn."""
+    st.info("**Welkom!** Voeg eerst lessen toe, dan maakt de app er een weekrooster van.")
+    link_naar("importeren", "Lessen importeren uit Excel, CSV of JSON")
+    link_naar("gegevens", "Lessen zelf invullen")
+    if demodata:
+        st.caption("Wil je de app eerst uitproberen? Open **Voorbeelddata** in de zijbalk en laad een voorbeeld.")
+
+
 def inlogscherm() -> None:
     """Toon het inlogformulier, of het aanmaken van de eerste roostermaker."""
     pad = database_pad()
