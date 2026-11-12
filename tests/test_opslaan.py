@@ -78,5 +78,5 @@ def test_rooster_overleeft_herstarten_van_de_app(tmp_path):
     nieuw = log_in_op_pagina(AppTest.from_file(pagina, default_timeout=90), pad)
     nieuw.run()
     assert not nieuw.exception
-    assert len(nieuw.table) == 3
+    assert len(nieuw.get("html")) == 3
     assert {m.label: m.value for m in nieuw.metric}["Schendingen"] == "0"

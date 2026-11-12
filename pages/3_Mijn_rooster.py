@@ -4,7 +4,7 @@ import streamlit as st
 
 from src import service
 from src.ui import vereis_recht, zijbalk
-from src.views import rooster_stijl
+from src.views import rooster_html
 
 st.set_page_config(page_title="Mijn rooster", layout="wide")
 gebruiker = vereis_recht("eigen_rooster")
@@ -24,4 +24,4 @@ if berekening is None:
 
 if berekening.schendingen:
     st.warning("Dit rooster klopt niet meer met de gegevens en wordt nog aangepast.")
-st.table(rooster_stijl(data, berekening.resultaat.toewijzingen, "leraar", leraar_id))
+st.html(rooster_html(data, berekening.resultaat.toewijzingen, "leraar", leraar_id))

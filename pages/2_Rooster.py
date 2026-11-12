@@ -5,7 +5,7 @@ import streamlit as st
 from src import service
 from src.auth import mag
 from src.ui import ZACHTE_REGEL_NAMEN, lege_start, link_naar, vereis_recht, zijbalk_met_regels
-from src.views import SOORTEN, keuzes, rooster_csv, rooster_stijl
+from src.views import SOORTEN, keuzes, rooster_csv, rooster_html
 
 st.set_page_config(page_title="Rooster", layout="wide")
 gebruiker = vereis_recht("rooster")
@@ -103,4 +103,4 @@ if berekening is not None:
                     format_func=dict(opties).get,
                     key=f"keuze_{soort}",
                 )
-                st.table(rooster_stijl(data, resultaat.toewijzingen, soort, id_))
+                st.html(rooster_html(data, resultaat.toewijzingen, soort, id_))

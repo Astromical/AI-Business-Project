@@ -188,7 +188,7 @@ def test_pagina_weigert_zonder_inloggen(pad, pagina):
     at.run()
     assert not at.exception
     assert any("Log eerst in" in w.value for w in at.warning)
-    assert not at.button and not at.table and not at.tabs
+    assert not at.button and not at.get("html") and not at.tabs
 
 
 @pytest.mark.parametrize(
@@ -210,7 +210,7 @@ def test_pagina_toegang_per_rol(pad, pagina, rol, toegelaten):
     assert geweigerd is not toegelaten
     if not toegelaten:  # de pagina stopt vóór de zijbalk en de inhoud
         assert [b.label for b in at.button] == []
-        assert not at.table and not at.tabs and not at.dataframe
+        assert not at.get("html") and not at.tabs and not at.dataframe
 
 
 def test_alleen_de_roostermaker_ziet_de_databaseknoppen(pad):
@@ -272,11 +272,10 @@ def test_leraar_ziet_alleen_het_eigen_rooster(pad):
     eerste, tweede = _vul_rooster_met_twee_leraren(pad)
     at = log_in_op_pagina(_pagina("3_Mijn_rooster.py"), pad, "leraar", eerste.leraar_id).run()
     assert not at.exception
-    assert len(at.table) == 1
-    tabel = at.table[0].value
-    cellen = [cel for cel in tabel.to_numpy().ravel() if cel]
-    assert len(cellen) == 1  # alleen de eigen les, niet die van de andere leraar
-    assert cellen[0].startswith(eerste.vak) and eerste.klas in cellen[0]
+    assert len(at.get("html")) == 1
+    rooster = at.get("html")[0].proto.body
+    assert rooster.count('class="les"') == 1  # alleen de eigen les, niet die van de andere leraar
+    assert f"<b>{eerste.vak}</b><span>{eerste.klas}</span>" in rooster
     assert tweede.leraar_id != eerste.leraar_id
     assert not [b for b in at.button if b.label != "Uitloggen"]  # alleen bekijken
 

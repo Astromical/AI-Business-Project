@@ -737,6 +737,16 @@ Op verzoek van het team, op branch `feature/conversie`. Lokalen die de import of
 
 **Open punten:** aan de naam is niet meer te zien dat een lokaal niet echt bestaat.
 
+### Duidelijker roosterraster (13 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. Het rooster per klas, leraar en lokaal (en Mijn rooster) is geen platte tabel meer maar een HTML-raster: per les een blok in de kleur van het vak, met het vak vet en daaronder op aparte regels de twee andere gegevens (per klas: leraar en lokaal). Lege uren zijn lichte vakjes, dagen staan met een hoofdletter en de uren als "Uur 1". Op een smal scherm scrolt het raster horizontaal. Namen worden ge-escaped.
+
+**Bestanden:** `src/views.py` (`rooster_html` vervangt `rooster_stijl`), `pages/2_Rooster.py`, `pages/3_Mijn_rooster.py`, `tests/test_views.py`, `tests/test_service.py`, `tests/test_rollen.py`, `tests/test_opslaan.py`.
+
+**Testresultaat:** volledige suite 261 geslaagd.
+
+**Open punten:** niet in de browser bekeken.
+
 ## Geblokkeerd
 
 Niets.

@@ -80,7 +80,7 @@ def test_pagina_berekent_rooster(pad):
     # de drie weergaven staan er, elk met een keuzelijst en een tabel
     assert len(at.tabs) == 3
     assert len(at.main.selectbox) == 3  # de keuzelijst in de zijbalk telt niet mee
-    assert len(at.table) == 3
+    assert len(at.get("html")) == 3  # een rooster per weergave
 
 
 def test_startpagina_start(pad):
@@ -146,14 +146,14 @@ def test_pagina_gooit_verouderd_rooster_weg_als_de_gegevens_veranderen(pad):
     service.vul_voorbeeld(pad, "voorbeeld")
     at = _pagina(pad)
     at = next(b for b in at.button if b.label == "Rooster berekenen").click().run()
-    assert len(at.table) == 3
+    assert len(at.get("html")) == 3  # een rooster per weergave
     # buiten deze sessie om: minder tijdslots, dus tijdslot-ids uit het oude rooster bestaan niet meer
     con = service.open_database(pad)
     beheer.maak_tijdslots(con, {"maandag": 3})
     con.close()
     at.run()
     assert not at.exception
-    assert len(at.table) == 0
+    assert len(at.get("html")) == 0
     assert any("gegevens zijn veranderd" in i.value for i in at.info)
 
 

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import html
 from typing import Literal
 
 import pandas as pd
-from pandas.io.formats.style import Styler
 
 from src.models import ProbleemData, Toewijzing
 
@@ -32,15 +32,20 @@ def _hoort_bij(t: Toewijzing, soort: Soort, id: str) -> bool:
     return t.lokaal_id == id
 
 
-def _tekst(t: Toewijzing, soort: Soort, data: ProbleemData) -> str:
-    """De celtekst: vak plus de twee andere gegevens."""
+def _regels(t: Toewijzing, soort: Soort, data: ProbleemData) -> tuple[str, str, str]:
+    """Vak plus de twee gegevens die niet al uit de gekozen weergave blijken."""
     lokaal = data.lokaal_per_id[t.lokaal_id].naam
     leraar = data.leraar_per_id[t.lesuur.leraar_id].naam
     if soort == "klas":
-        return f"{t.lesuur.vak}\n{leraar}\n{lokaal}"
+        return t.lesuur.vak, leraar, lokaal
     if soort == "leraar":
-        return f"{t.lesuur.vak}\n{t.lesuur.klas}\n{lokaal}"
-    return f"{t.lesuur.vak}\n{t.lesuur.klas}\n{leraar}"
+        return t.lesuur.vak, t.lesuur.klas, lokaal
+    return t.lesuur.vak, t.lesuur.klas, leraar
+
+
+def _tekst(t: Toewijzing, soort: Soort, data: ProbleemData) -> str:
+    """De celtekst: vak, daaronder de twee andere gegevens."""
+    return "\n".join(_regels(t, soort, data))
 
 
 def _lege_tabel(data: ProbleemData) -> pd.DataFrame:
@@ -74,17 +79,56 @@ def vak_kleur(vak: str) -> str:
     return f"hsl({tint}, 70%, 85%)"
 
 
-def rooster_stijl(
-    data: ProbleemData, toewijzingen: tuple[Toewijzing, ...], soort: Soort, id: str
-) -> Styler:
-    """Het rooster met per vak een vaste kleur en donkere tekst."""
-    tabel = rooster_tabel(data, toewijzingen, soort, id)
-    vakken = _vul(data, toewijzingen, soort, id, lambda t: t.lesuur.vak)
-    kleuren = vakken.map(
-        lambda vak: f"background-color: {vak_kleur(vak)}; color: #1a1a1a" if vak else ""
+ROOSTER_CSS = """
+<style>
+.rooster-wrap { overflow-x: auto; }
+.rooster { width: 100%; min-width: 640px; border-collapse: separate; border-spacing: 6px;
+  table-layout: fixed; }
+.rooster th { text-align: left; font-weight: 600; padding: 2px 4px; }
+.rooster th.uur { width: 4.5rem; font-weight: 500; opacity: .7; vertical-align: top; }
+.rooster td { vertical-align: top; padding: 0; height: 4.6rem; }
+.rooster .les { height: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px;
+  border-left: 5px solid rgba(0, 0, 0, .28); color: #1a1a1a; line-height: 1.3; }
+.rooster .les b { display: block; font-size: .95rem; }
+.rooster .les span { display: block; font-size: .82rem; opacity: .78; }
+.rooster .leeg { height: 100%; box-sizing: border-box; border-radius: 8px;
+  border: 1px dashed rgba(128, 128, 128, .3); }
+</style>
+"""
+
+
+def _cel(t: Toewijzing | None, soort: Soort, data: ProbleemData) -> str:
+    """Eén cel: een gekleurd blok met het vak vet en daaronder twee regels, of een leeg vakje."""
+    if t is None:
+        return '<td><div class="leeg"></div></td>'
+    vak, eerste, tweede = (html.escape(regel) for regel in _regels(t, soort, data))
+    kleur = vak_kleur(t.lesuur.vak)
+    return (
+        f'<td><div class="les" style="background:{kleur}">'
+        f"<b>{vak}</b><span>{eerste}</span><span>{tweede}</span></div></td>"
     )
-    return tabel.style.apply(lambda _: kleuren, axis=None).set_properties(
-        **{"white-space": "pre-line", "text-align": "left"}
+
+
+def rooster_html(
+    data: ProbleemData, toewijzingen: tuple[Toewijzing, ...], soort: Soort, id: str
+) -> str:
+    """Het rooster voor één klas, leraar of lokaal als HTML: uren als rijen, dagen als kolommen."""
+    per_slot = {
+        (data.tijdslot_per_id[t.tijdslot_id].dag, data.tijdslot_per_id[t.tijdslot_id].uur): t
+        for t in toewijzingen
+        if _hoort_bij(t, soort, id)
+    }
+    uren = sorted({slot.uur for slot in data.tijdslots})
+    kop = "".join(f"<th>{html.escape(dag.capitalize())}</th>" for dag in data.dagen)
+    rijen = "".join(
+        f'<tr><th class="uur">Uur {uur}</th>'
+        + "".join(_cel(per_slot.get((dag, uur)), soort, data) for dag in data.dagen)
+        + "</tr>"
+        for uur in uren
+    )
+    return (
+        f'{ROOSTER_CSS}<div class="rooster-wrap"><table class="rooster">'
+        f'<tr><th class="uur"></th>{kop}</tr>{rijen}</table></div>'
     )
 
 
