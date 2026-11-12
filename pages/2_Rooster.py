@@ -3,11 +3,12 @@
 import streamlit as st
 
 from src import service
-from src.ui import ZACHTE_REGEL_NAMEN, instellingen_zijbalk, vereis_recht, zijbalk
+from src.auth import mag
+from src.ui import ZACHTE_REGEL_NAMEN, instellingen_zijbalk, link_naar, vereis_recht, zijbalk
 from src.views import SOORTEN, keuzes, rooster_csv, rooster_stijl
 
 st.set_page_config(page_title="Rooster", layout="wide")
-vereis_recht("rooster")
+gebruiker = vereis_recht("rooster")
 pad = zijbalk()
 instellingen = instellingen_zijbalk()
 
@@ -16,10 +17,12 @@ st.title("Rooster")
 data, meldingen = service.laad(pad)
 
 if not data.tijdslots and not data.lessen:
-    st.info(
-        "Er zijn nog geen gegevens. Vul ze in op de pagina Gegevens, "
-        "of laat de beheerder de voorbeelddata laden."
-    )
+    uitleg = "Er zijn nog geen gegevens. Importeer een bestand of vul de gegevens zelf in."
+    if mag(gebruiker.rol, "demodata"):
+        uitleg += " Eerst proberen? Laad de voorbeelddata in de zijbalk."
+    st.info(uitleg)
+    link_naar("importeren", "Bestand importeren")
+    link_naar("gegevens", "Gegevens zelf invullen")
     st.stop()
 
 kolommen = st.columns(5)
@@ -31,6 +34,9 @@ for melding in meldingen:
         st.error(melding.tekst)
     else:
         st.warning(melding.tekst)
+if service.heeft_fouten(meldingen):
+    st.caption("Los eerst de fouten hierboven op; daarna kun je het rooster berekenen.")
+    link_naar("gegevens", "Gegevens aanpassen")
 
 if st.button("Rooster berekenen", disabled=service.heeft_fouten(meldingen)):
     with st.spinner("Eerst een geldig rooster zoeken, daarna verbeteren..."):

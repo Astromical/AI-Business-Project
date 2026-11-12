@@ -585,6 +585,26 @@ Op verzoek van het team, op branch `feature/conversie`. Dit lost het open punt "
 
 **Open punten:** de totale looptijd (zoeken plus verbeteren) wordt door geen enkele test begrensd.
 
+### Duidelijkere weg van gegevens naar rooster (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`: alleen de UI duidelijker maken, verder niets veranderen.
+
+**Bestanden:** `app.py`, `src/ui.py`, `pages/2_Rooster.py`, `pages/6_Importeren.py`, `tests/test_service.py`, `tests/test_conversie.py`.
+
+**Wat er veranderd is:**
+
+- De startpagina toont drie stappen (gegevens invoeren, rooster berekenen, rooster delen), met wat er al ingevoerd is en links naar de juiste pagina's. Een leraar ziet alleen een link naar Mijn rooster.
+- De lege pagina Rooster verwijst nu ook naar Importeren. Zijn er fouten in de gegevens, dan staat er een link naar Gegevens.
+- Na een import staat er een link "Volgende stap: rooster berekenen" en is de uploadzone weer leeg.
+- `link_naar` in `src/ui.py` linkt alleen naar pagina's die de rol mag openen. `PAGINAS` staat nu in `src/ui.py` in plaats van `app.py`.
+
+**Testresultaat:** volledige suite 253 geslaagd (3 nieuwe tests voor de startpagina, 1 uitgebreide importtest).
+
+**Open punten:**
+
+- Niet in de browser bekeken. In AppTest werken de links via `app.py`. Een los gestarte pagina toont in plaats daarvan "Ga in de zijbalk naar ...".
+- Bewust niet veranderd: "Voorbeelddata laden" wist nog altijd alles zonder bevestiging, en het veld "Databasepad" staat nog in de zijbalk.
+
 ## Geblokkeerd
 
 Niets.

@@ -366,6 +366,8 @@ def test_uploaden_toont_eerst_een_voorbeeld_en_voegt_pas_daarna_toe(pad):
     data = service.laad(pad)[0]
     assert [(l.klas, l.aantal_per_week) for l in data.lessen] == [("1A", 4)]
     assert any("1 nieuwe lessen" in m.value for m in at.success)
+    assert not at.dataframe  # de uploadzone is weer leeg, klaar voor het volgende bestand
+    assert not [b for b in at.button if b.label == "Lessen toevoegen"]
     assert service.laad(pad)[0].tijdslots and service.laad(pad)[0].lokalen
 
 

@@ -174,3 +174,39 @@ def test_pagina_toont_streepjes_zonder_rooster(pad):
     waarden = {m.label: m.value for m in at.metric}
     assert waarden["Status"] == "onoplosbaar"
     assert waarden["Schendingen"] == waarden["Strafscore"] == waarden["Tussenuren klassen"] == "-"
+
+
+def _startpagina(pad: str, rol: str, leraar_id: str | None = None) -> AppTest:
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    return log_in_op_pagina(at, pad, rol, leraar_id).run()
+
+
+def _links(at: AppTest) -> list[str]:
+    return [link.proto.label for link in at.get("page_link")]
+
+
+def test_startpagina_toont_de_stappen_voor_een_lege_database(pad):
+    at = _startpagina(pad, "roostermaker")
+    assert not at.exception
+    assert [k.value for k in at.subheader] == [
+        "1. Gegevens invoeren", "2. Rooster berekenen", "3. Rooster delen"
+    ]
+    assert any("nog geen lessen" in i.value for i in at.info)
+    assert not any("voorbeelddata" in i.value for i in at.info)  # dat mag alleen de beheerder
+    assert _links(at) == ["Bestand importeren", "Gegevens zelf invullen of aanpassen", "Rooster berekenen"]
+
+
+def test_startpagina_toont_wat_er_al_ingevoerd_is(pad):
+    service.vul_voorbeeld(pad, "voorbeeld")
+    at = _startpagina(pad, "beheerder")
+    assert any("144 lesuren" in s.value for s in at.success)
+    assert "Accounts voor leraren beheren" in _links(at)
+
+
+def test_startpagina_van_een_leraar_wijst_naar_mijn_rooster(pad):
+    service.vul_voorbeeld(pad, "voorbeeld")
+    leraar = service.laad(pad)[0].leraren[0].id
+    at = _startpagina(pad, "leraar", leraar)
+    assert not at.exception
+    assert not at.subheader
+    assert _links(at) == ["Mijn rooster bekijken"]

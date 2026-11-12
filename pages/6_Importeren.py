@@ -6,7 +6,7 @@ import streamlit as st
 from src import beheer, service
 from src.conversie import KOLOMMEN, ConversieFout, converteer, naar_csv
 from src.db import OpslaanFout
-from src.ui import vereis_recht, zijbalk
+from src.ui import link_naar, vereis_recht, zijbalk
 
 st.set_page_config(page_title="Importeren", layout="wide")
 vereis_recht("importeren")
@@ -19,8 +19,12 @@ st.write(
 )
 if "import_melding" in st.session_state:
     st.success(st.session_state.pop("import_melding"))
+    link_naar("rooster", "Volgende stap: rooster berekenen")
+    st.write("Of importeer nog een bestand, bijvoorbeeld van een andere klas.")
 
-bestand = st.file_uploader("Kies een bestand of sleep het hierheen")
+# een nieuwe sleutel na elke import maakt de uploadzone weer leeg
+uploads = st.session_state.get("uploads", 0)
+bestand = st.file_uploader("Kies een bestand of sleep het hierheen", key=f"upload_{uploads}")
 if bestand is None:
     st.stop()
 
@@ -48,6 +52,7 @@ if st.button("Lessen toevoegen", type="primary", disabled=not (akkoord and uitko
         st.error(f"Niet toegevoegd: {fout}")
     else:
         st.session_state.pop("berekening", None)
+        st.session_state["uploads"] = uploads + 1
         st.session_state["import_melding"] = (
             f"Toegevoegd: {lessen} nieuwe lessen, {leraren} nieuwe leraren, "
             f"{tijdslots} tijdslots en {lokalen} automatische lokalen."

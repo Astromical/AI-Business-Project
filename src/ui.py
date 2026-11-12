@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import streamlit as st
+from streamlit.errors import StreamlitPageNotFoundError
 
 from src import service
 from src.auth import Recht, mag
@@ -14,6 +15,15 @@ from src.models import Gebruiker, Instellingen
 from src.seed import LABEL
 
 STANDAARD_PAD = "data/rooster.db"
+
+# recht -> (pagina, titel). De navigatie toont alleen wat de rol mag.
+PAGINAS: dict[Recht, tuple[str, str]] = {
+    "gegevens": ("pages/1_Gegevens.py", "Gegevens"),
+    "importeren": ("pages/6_Importeren.py", "Importeren"),
+    "rooster": ("pages/2_Rooster.py", "Rooster"),
+    "eigen_rooster": ("pages/3_Mijn_rooster.py", "Mijn rooster"),
+    "accounts": ("pages/4_Gebruikers.py", "Gebruikers"),
+}
 
 # Naam van elke gebouwde zachte regel, voor de schuifregelaars en de tellingen.
 ZACHTE_REGEL_NAMEN: dict[str, str] = {
@@ -65,6 +75,19 @@ def vereis_recht(recht: Recht) -> Gebruiker:
         st.error("Je hebt geen toegang tot deze pagina.")
         st.stop()
     return gebruiker
+
+
+def link_naar(recht: Recht, tekst: str | None = None) -> None:
+    """Toon een link naar de pagina bij dit recht, alleen als de gebruiker dat recht heeft."""
+    gebruiker = huidige_gebruiker()
+    if gebruiker is None or not mag(gebruiker.rol, recht):
+        return
+    bestand, titel = PAGINAS[recht]
+    try:
+        st.page_link(bestand, label=tekst or titel, icon=":material/arrow_forward:")
+    except StreamlitPageNotFoundError:
+        # pagina los gestart (zoals in de tests), dus zonder navigatie van app.py
+        st.caption(f"Ga in de zijbalk naar {titel}.")
 
 
 def inlogscherm() -> None:
