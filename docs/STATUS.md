@@ -655,6 +655,23 @@ Op verzoek van het team, op branch `feature/conversie`.
 
 **Open punten:** niet in de browser bekeken.
 
+### AP-klassen als datasets (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. De echte WebUntis-JSON van 3ITAI stond niet meer op de computer: `~/Downloads/webuntis_voorbeeld.json` is de verzonnen klas 4TEST. De lessen zijn daarom met de hand overgetikt uit vier WebUntis-screenshots (week van 7 december 2026).
+
+**Bestanden:** `src/service.py` (`datasets`, `laad_dataset`), `src/ui.py`, `.gitignore`, `README.md`, `tests/test_service.py`. Lokaal en niet in git: `data/datasets/AP - 3ITAI.csv`, `AP - 1ITVTAI_TI.csv`, `AP - beide klassen.csv` en `LEESMIJ.md`.
+
+**Wat er gebouwd is:** elk CSV-bestand in `data/datasets/` verschijnt onder **Voorbeelddata** in de zijbalk. Laden wist de gegevens (de accounts niet), maakt 5 × 8 tijdslots en gebruikt dezelfde import als de pagina Importeren.
+
+**Testresultaat:** de drie datasets geven elk status `optimaal` met 0 schendingen: 3ITAI (24 lesuren) in 0,4 s met strafscore 15, 1ITVTAI_TI (30 lesuren) in 0,6 s met strafscore 0, beide klassen (54 lesuren) in ongeveer 3,5 s met strafscore 15. `data/rooster.db` bevat nu "AP - beide klassen". Twee nieuwe tests.
+
+**Open punten:**
+
+- 3ITAI mist de keuzeprojecten van maandag (namen afgekapt, 3 blokken verborgen). Project Maker telt 2 uur, maar loopt na 18:00 door.
+- Gedeelde lessen (Trends in AI, AI and Society, AI for Business) staan bij "beide klassen" twee keer in het rooster, bij dezelfde docent.
+- Labo en theorie zijn niet gescheiden; alle lessen staan in een gewoon lokaal.
+- Echte docentcodes staan nu lokaal in `data/datasets/` en in `data/rooster.db`, niet in git.
+
 ## Geblokkeerd
 
 Niets.

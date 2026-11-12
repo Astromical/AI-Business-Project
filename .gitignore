@@ -11,3 +11,6 @@ __pycache__/
 
 # Database (wordt lokaal aangemaakt)
 data/*.db
+
+# Echte AP-gegevens, alleen lokaal
+data/datasets/

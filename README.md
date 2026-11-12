@@ -22,6 +22,8 @@ streamlit run app.py
 
 De app opent in de browser. Bij de eerste start maak je een roostermaker aan. Open daarna in de zijbalk **Voorbeelddata**, kies een voorbeeld en klik op **Voorbeeld laden** (of vul zelf gegevens in op de pagina Gegevens) en ga naar de pagina **Rooster**. De database staat standaard in `data/rooster.db`; die wordt aangemaakt en zit niet in git.
 
+Eigen datasets: elk CSV-bestand in `data/datasets/` (kolommen zoals bij **Importeren**) verschijnt als extra keuze onder **Voorbeelddata**. Laden wist de gegevens, maakt 5 dagen van 8 lesuren en leest de lessen in; accounts blijven. Die map zit niet in git, omdat er echte schoolgegevens in kunnen staan.
+
 Streamlit is standaard ook bereikbaar vanaf andere toestellen op hetzelfde netwerk, en wie de app als eerste opent op een database zonder accounts wordt roostermaker. Gebruik daarom `streamlit run app.py --server.address localhost` als alleen jij erbij hoeft.
 
 ### Met Docker

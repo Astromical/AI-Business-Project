@@ -213,3 +213,33 @@ def test_startpagina_van_een_leraar_wijst_naar_mijn_rooster(pad):
     assert not at.exception
     assert [k.value for k in at.subheader] == ["Leraar"]
     assert _links(at) == ["Mijn rooster bekijken"]
+
+
+def test_dataset_vervangt_de_gegevens_en_laat_accounts_staan(pad, tmp_path, monkeypatch):
+    map_ = tmp_path / "datasets"
+    map_.mkdir()
+    (map_ / "Testklas.csv").write_text(
+        "klas,vak,leraar,uren_per_week,soort_lokaal\n9Z,wiskunde,Jan,4,regulier\n9Z,taal,An,3,regulier\n"
+    )
+    monkeypatch.setattr(service, "DATASETS_MAP", map_)
+    service.vul_voorbeeld(pad, "voorbeeld")
+    service.maak_gebruiker(pad, "an", "wachtwoord123", "roostermaker")
+    assert list(service.datasets()) == ["Testklas"]
+    service.laad_dataset(pad, service.datasets()["Testklas"])
+    data, meldingen = service.laad(pad)
+    assert data.klassen == ("9Z",) and len(data.lesuren) == 7  # voorbeelddata is weg
+    assert len(data.tijdslots) == 40  # 5 dagen x 8 uur
+    assert not service.heeft_fouten(meldingen)
+    assert service.zoek_gebruiker(pad, "an") is not None
+
+
+def test_dataset_is_te_kiezen_in_de_zijbalk(pad, tmp_path, monkeypatch):
+    map_ = tmp_path / "datasets"
+    map_.mkdir()
+    (map_ / "Testklas.csv").write_text("klas,vak,leraar,uren_per_week\n9Z,wiskunde,Jan,4\n")
+    monkeypatch.setattr(service, "DATASETS_MAP", map_)
+    at = log_in_op_pagina(AppTest.from_file(str(ROOT / "pages" / "2_Rooster.py"), default_timeout=60), pad).run()
+    at.sidebar.radio(key="voorbeeld_variant").set_value("dataset:Testklas").run()
+    at = next(b for b in at.sidebar.button if b.label == "Voorbeeld laden").click().run()
+    assert not at.exception
+    assert service.laad(pad)[0].klassen == ("9Z",)

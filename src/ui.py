@@ -136,21 +136,44 @@ VOORBEELDEN: dict[str, tuple[str, str]] = {
 }
 
 
+def _keuzes() -> dict[str, tuple[str, str]]:
+    """De verzonnen voorbeelden plus de lokale datasets uit data/datasets."""
+    lokaal = {
+        f"dataset:{naam}": (naam, "Echte lessen, overgetikt uit WebUntis. Zie data/datasets/LEESMIJ.md.")
+        for naam in service.datasets()
+    }
+    return {**VOORBEELDEN, **lokaal}
+
+
+def _laad_keuze(pad: str, keuze: str) -> None:
+    """Laad een verzonnen voorbeeld of een lokale dataset."""
+    if keuze in VOORBEELDEN:
+        service.vul_voorbeeld(pad, keuze)
+    else:
+        service.laad_dataset(pad, service.datasets()[keuze.removeprefix("dataset:")])
+
+
 def _voorbeeldkeuze(pad: str) -> None:
-    """Een voorbeeld kiezen en laden, met uitleg over wat er vervangen wordt."""
+    """Een voorbeeld of dataset kiezen en laden, met uitleg over wat er vervangen wordt."""
+    keuzes = _keuzes()
     with st.expander("Voorbeelddata", icon=":material/science:"):
-        variant = st.radio(
+        keuze = st.radio(
             "Kies een voorbeeld",
-            list(VOORBEELDEN),
-            format_func=lambda v: VOORBEELDEN[v][0],
-            captions=[uitleg for _, uitleg in VOORBEELDEN.values()],
+            list(keuzes),
+            format_func=lambda k: keuzes[k][0],
+            captions=[uitleg for _, uitleg in keuzes.values()],
             key="voorbeeld_variant",
         )
-        st.caption(f"Vervangt alle lessen, leraren, lokalen en het bewaarde rooster. Accounts blijven. {LABEL}")
+        label = LABEL if keuze in VOORBEELDEN else "Echte gegevens: niet in git."
+        st.caption(f"Vervangt alle lessen, leraren, lokalen en het bewaarde rooster. Accounts blijven. {label}")
         if st.button("Voorbeeld laden", type="primary", width="stretch"):
-            service.vul_voorbeeld(pad, variant)
+            try:
+                _laad_keuze(pad, keuze)
+            except OpslaanFout as fout:
+                st.error(str(fout))
+                return
             _wis_berekening()
-            st.toast(f"{VOORBEELDEN[variant][0]} geladen.", icon=":material/check:")
+            st.toast(f"{keuzes[keuze][0]} geladen.", icon=":material/check:")
 
 
 def _geavanceerd(pad: str) -> str:

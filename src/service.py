@@ -6,7 +6,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from src import auth, db
+from src import auth, beheer, db
 from src.checker import controleer, tel_per_regel, tel_tussenuren
 from src.db import (
     OpslaanFout,
@@ -16,8 +16,10 @@ from src.db import (
     maak_schema,
     verbind,
 )
+from src.conversie import converteer
 from src.loader import laad_probleem, valideer
 from src.models import (
+    DAGEN,
     Gebruiker,
     Instellingen,
     Melding,
@@ -63,6 +65,30 @@ def vul_voorbeeld(pad: str | Path, variant: str) -> None:
     con = open_database(pad)
     try:
         seed(con, variant)
+    finally:
+        con.close()
+
+
+DATASETS_MAP = Path(__file__).resolve().parent.parent / "data" / "datasets"
+UREN_PER_DAG_DATASET = 8  # zoals bij AP: 09:00-13:00 en 14:00-18:00
+
+
+def datasets() -> dict[str, Path]:
+    """De lessenbestanden (CSV) in data/datasets op naam; leeg als de map ontbreekt."""
+    return {bestand.stem: bestand for bestand in sorted(DATASETS_MAP.glob("*.csv"))}
+
+
+def laad_dataset(pad: str | Path, bestand: Path) -> None:
+    """Wis de gegevens en lees een lessenbestand in, zoals de pagina Importeren; accounts blijven."""
+    uitkomst = converteer(bestand.name, bestand.read_bytes())
+    if uitkomst.heeft_fouten or not uitkomst.rijen:
+        raise OpslaanFout(f"{bestand.name} kon niet volledig omgezet worden.")
+    con = open_database(pad)
+    try:
+        leeg_database(con)
+        db.maak_tijdslots(con, {dag: UREN_PER_DAG_DATASET for dag in DAGEN})
+        beheer.vul_basis_aan(con, uitkomst.rijen)
+        beheer.importeer(con, uitkomst.rijen)
     finally:
         con.close()
 
