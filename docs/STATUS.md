@@ -605,6 +605,23 @@ Op verzoek van het team, op branch `feature/conversie`: alleen de UI duidelijker
 - Niet in de browser bekeken. In AppTest werken de links via `app.py`. Een los gestarte pagina toont in plaats daarvan "Ga in de zijbalk naar ...".
 - Bewust niet veranderd: "Voorbeelddata laden" wist nog altijd alles zonder bevestiging, en het veld "Databasepad" staat nog in de zijbalk.
 
+### Rol beheerder geschrapt (12 november 2026)
+
+Teamkeuze, op branch `feature/conversie`: een beheerder valt buiten de scope van het project. Er blijven twee rollen over. De roostermaker neemt alles van de beheerder over: accounts, voorbeelddata, database leegmaken en het databasepad.
+
+**Bestanden:** `src/models.py`, `src/auth.py`, `src/db.py`, `src/service.py`, `src/ui.py`, `pages/3_Mijn_rooster.py`, `data/schema.sql`, `README.md`, `tests/test_rollen.py`, `tests/test_service.py`, `tests/test_conversie.py`.
+
+**Wat er veranderd is:**
+
+- `Rol` is nu `roostermaker` of `leraar`. Het eerste account wordt een roostermaker (`maak_eerste_roostermaker`).
+- De laatste roostermaker kan niet verwijderd of leraar gemaakt worden; vroeger gold dat voor de laatste beheerder.
+- Datamodel: de CHECK op `gebruiker.rol` laat geen `beheerder` meer toe. `maak_schema` zet bestaande beheerders om naar roostermaker. In een oude database blijft de oude CHECK staan (SQLite wijzigt een bestaande tabel niet), maar de code schrijft de rol niet meer.
+- `data/rooster.db`: het account `beheerder` is nu roostermaker; de naam is gebleven.
+
+**Testresultaat:** volledige suite 254 geslaagd. Nieuw: `test_oude_beheerder_wordt_roostermaker`. Twee tests maken nu eerst een tweede roostermaker aan, omdat de laatste niet kan verdwijnen.
+
+**Open punten:** elke roostermaker kan accounts beheren en de hele database leegmaken.
+
 ## Geblokkeerd
 
 Niets.

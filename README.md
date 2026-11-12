@@ -20,9 +20,9 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-De app opent in de browser. Bij de eerste start maak je een beheerder aan. Kies daarna als beheerder in de zijbalk **Voorbeelddata laden** (of vul zelf gegevens in op de pagina Gegevens) en ga naar de pagina **Rooster**. De database staat standaard in `data/rooster.db`; die wordt aangemaakt en zit niet in git.
+De app opent in de browser. Bij de eerste start maak je een roostermaker aan. Kies daarna in de zijbalk **Voorbeelddata laden** (of vul zelf gegevens in op de pagina Gegevens) en ga naar de pagina **Rooster**. De database staat standaard in `data/rooster.db`; die wordt aangemaakt en zit niet in git.
 
-Streamlit is standaard ook bereikbaar vanaf andere toestellen op hetzelfde netwerk, en wie de app als eerste opent op een database zonder accounts wordt beheerder. Gebruik daarom `streamlit run app.py --server.address localhost` als alleen jij erbij hoeft.
+Streamlit is standaard ook bereikbaar vanaf andere toestellen op hetzelfde netwerk, en wie de app als eerste opent op een database zonder accounts wordt roostermaker. Gebruik daarom `streamlit run app.py --server.address localhost` als alleen jij erbij hoeft.
 
 ### Met Docker
 
@@ -44,19 +44,21 @@ python -m src.cli check                     # berekenen en onafhankelijk control
 
 ## Rollen
 
-| | Beheerder | Roostermaker | Leraar |
-| --- | --- | --- | --- |
-| Accounts beheren | ja | nee | nee |
-| Voorbeelddata laden, database leegmaken, databasepad | ja | nee | nee |
-| Gegevens aanpassen | ja | ja | nee |
-| Rooster berekenen, opslaan en volledig bekijken | ja | ja | nee |
-| Eigen rooster bekijken (als er een leraar gekoppeld is) | ja | ja | ja |
+| | Roostermaker | Leraar |
+| --- | --- | --- |
+| Accounts beheren | ja | nee |
+| Voorbeelddata laden, database leegmaken, databasepad | ja | nee |
+| Gegevens aanpassen en importeren | ja | nee |
+| Rooster berekenen, opslaan en volledig bekijken | ja | nee |
+| Eigen rooster bekijken (als er een leraar gekoppeld is) | ja | ja |
+
+Een aparte rol beheerder valt buiten dit project. Accounts met de oude rol beheerder worden bij het openen van de database roostermaker.
 
 De navigatie toont alleen de pagina's van je rol, en elke pagina controleert de rol opnieuw. De rol wordt bij elke klik uit de database gelezen, dus een wijziging geldt meteen. Wachtwoorden staan alleen als scrypt-hash in de tabel `gebruiker`. Accounts blijven staan bij "Database leegmaken" en bij het laden van voorbeelddata, maar de koppeling met een leraar valt dan weg en moet je opnieuw leggen op de pagina **Gebruikers**.
 
 ## De pagina's
 
-- **Gebruikers** (beheerder): accounts aanmaken, rol en leraar wijzigen, een nieuw wachtwoord instellen en accounts verwijderen. De laatste beheerder kan niet verdwijnen.
+- **Gebruikers** (roostermaker): accounts aanmaken, rol en leraar wijzigen, een nieuw wachtwoord instellen en accounts verwijderen. De laatste roostermaker kan niet verdwijnen.
 - **Mijn rooster**: het eigen rooster van een leraar, alleen om te bekijken. Dit is het rooster dat met "Opslaan in database" is bewaard.
 - **Gegevens**: dagen en uren per dag instellen, en leraren, lokalen, onbeschikbaarheid en lessen invullen of aanpassen. Bij het opslaan wordt alleen gewijzigd wat de gebruiker echt aanpast; foute invoer geeft een melding en laat de database ongewijzigd. Tijdslots opnieuw aanmaken wist de onbeschikbaarheid en het bewaarde rooster (de app waarschuwt eerst).
 - **Rooster**: toont de aantallen en de meldingen van de validatie, berekent het rooster en toont status, oplostijd, schendingen, strafscore en per zachte regel het aantal (tussenuren klassen, tussenuren leraren, dubbele vakuren, zware vakken in het laatste uur). Het rooster is te bekijken per klas, per leraar en per lokaal, op te slaan in de database en te downloaden als CSV. Is er geen rooster mogelijk, dan staat er een uitleg bij. De tijd om te verbeteren en de gewichten van de zachte regels stel je in de zijbalk in (standaardwaarden in `config.toml`).
@@ -123,7 +125,7 @@ Parallelle vakken uit een WebUntis-rooster komen in aparte groepen, bijvoorbeeld
 
 Let op: de assistent ziet de inhoud van wat je omzet. Zet echte namen dus alleen om als dat is toegestaan, en zet echte schooldata niet in git.
 
-Op de pagina **Importeren** (beheerder en roostermaker) kan het ook zonder AI: sleep een CSV-, Excel-, JSON- of WebUntis-bestand in de app, bekijk de lessen en meldingen, en klik op **Lessen toevoegen**. Leraren worden op naam herkend of aangemaakt met maximaal 8 uur per dag; een les met dezelfde klas, vak en leraar krijgt de nieuwe uren. Ontbreken er tijdslots of lokalen, dan vult de import die aan, zonder iets te wissen: tot 8 uur per dag en automatische lokalen die je daarna kunt hernoemen. Upload op een lege database is dus genoeg om een rooster te berekenen. Is de omzetting onvolledig, dan moet je dat eerst bevestigen.
+Op de pagina **Importeren** (roostermaker) kan het ook zonder AI: sleep een CSV-, Excel-, JSON- of WebUntis-bestand in de app, bekijk de lessen en meldingen, en klik op **Lessen toevoegen**. Leraren worden op naam herkend of aangemaakt met maximaal 8 uur per dag; een les met dezelfde klas, vak en leraar krijgt de nieuwe uren. Ontbreken er tijdslots of lokalen, dan vult de import die aan, zonder iets te wissen: tot 8 uur per dag en automatische lokalen die je daarna kunt hernoemen. Upload op een lege database is dus genoeg om een rooster te berekenen. Is de omzetting onvolledig, dan moet je dat eerst bevestigen.
 
 ## Tests
 
@@ -140,7 +142,7 @@ De volledige testsuite duurt ongeveer vijf minuten, omdat een deel van de tests 
 - Geen serverdatabase: het is één SQLite-bestand, bedoeld voor kleinschalig gebruik.
 - De rollen zijn bedoeld voor het prototype, niet voor echte schoolgegevens op internet: er is geen HTTPS, geen blokkering na foute inlogpogingen en geen herstel via e-mail. Na het vernieuwen van de pagina log je opnieuw in.
 - Er is geen concept of publicatie: elk rooster dat wordt opgeslagen is meteen zichtbaar voor leraren.
-- Ben je het wachtwoord van de enige beheerder kwijt, dan is er geen herstelfunctie in de app.
+- Ben je het wachtwoord van de enige roostermaker kwijt, dan is er geen herstelfunctie in de app.
 - De lijst zware vakken (Z4) staat alleen in `config.toml`; de app toont ze, maar je kunt ze daar niet wijzigen.
 - De uitleg bij een onoplosbaar rooster kan versoepeling van H5, H6 en H7 per leraar of lokaaltype aanwijzen; een oorzaak in H1 tot en met H4 (te veel lessen tegelijk) krijgt alleen een algemene tekst. Bij grote datasets kan die analyse enkele tientallen seconden duren.
 - De gegevens in `src/seed.py` zijn verzonnen voorbeelddata.

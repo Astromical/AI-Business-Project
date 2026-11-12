@@ -30,6 +30,8 @@ def verbind(pad: str | Path) -> sqlite3.Connection:
 def maak_schema(con: sqlite3.Connection) -> None:
     """Maak de tabellen uit data/schema.sql (bestaande tabellen blijven staan)."""
     con.executescript(SCHEMA_PAD.read_text(encoding="utf-8"))
+    with con:  # de rol beheerder bestaat niet meer: oude accounts worden roostermaker
+        con.execute("UPDATE gebruiker SET rol = 'roostermaker' WHERE rol = 'beheerder'")
 
 
 def _tijdslot_rijen(uren_per_dag: dict[str, int]) -> list[tuple[str, int]]:
@@ -235,33 +237,33 @@ def voeg_gebruiker_toe(
         raise OpslaanFout(_vertaal(fout)) from fout
 
 
-def voeg_eerste_beheerder_toe(con: sqlite3.Connection, naam: str, wachtwoord_hash: str) -> bool:
-    """Maak in één opdracht de beheerder aan, alleen als er nog geen enkel account is."""
+def voeg_eerste_roostermaker_toe(con: sqlite3.Connection, naam: str, wachtwoord_hash: str) -> bool:
+    """Maak in één opdracht de roostermaker aan, alleen als er nog geen enkel account is."""
     with con:
         cursor = con.execute(
             """INSERT INTO gebruiker (naam, wachtwoord_hash, rol)
-               SELECT ?, ?, 'beheerder' WHERE NOT EXISTS (SELECT 1 FROM gebruiker)""",
+               SELECT ?, ?, 'roostermaker' WHERE NOT EXISTS (SELECT 1 FROM gebruiker)""",
             (naam, wachtwoord_hash),
         )
     return cursor.rowcount == 1
 
 
-_NOG_EEN_BEHEERDER = "EXISTS (SELECT 1 FROM gebruiker AS g WHERE g.rol = 'beheerder' AND g.naam <> ?)"
+_NOG_EEN_ROOSTERMAKER = "EXISTS (SELECT 1 FROM gebruiker AS g WHERE g.rol = 'roostermaker' AND g.naam <> ?)"
 
 
 def wijzig_gebruiker(con: sqlite3.Connection, gebruiker: Gebruiker) -> None:
-    """Wijzig rol en leraar; de laatste beheerder blijft beheerder."""
+    """Wijzig rol en leraar; de laatste roostermaker blijft roostermaker."""
     try:
         with con:
             cursor = con.execute(
                 f"""UPDATE gebruiker SET rol = ?, leraar_id = ?
-                    WHERE naam = ? AND (rol <> 'beheerder' OR ? = 'beheerder' OR {_NOG_EEN_BEHEERDER})""",
+                    WHERE naam = ? AND (rol <> 'roostermaker' OR ? = 'roostermaker' OR {_NOG_EEN_ROOSTERMAKER})""",
                 (gebruiker.rol, gebruiker.leraar_id, gebruiker.naam, gebruiker.rol, gebruiker.naam),
             )
     except sqlite3.IntegrityError as fout:
         raise OpslaanFout(_vertaal(fout)) from fout
     if cursor.rowcount == 0:
-        raise OpslaanFout("Er moet minstens één beheerder overblijven.")
+        raise OpslaanFout("Er moet minstens één roostermaker overblijven.")
 
 
 def wijzig_wachtwoord(con: sqlite3.Connection, naam: str, wachtwoord_hash: str) -> None:
@@ -271,11 +273,11 @@ def wijzig_wachtwoord(con: sqlite3.Connection, naam: str, wachtwoord_hash: str) 
 
 
 def verwijder_gebruiker(con: sqlite3.Connection, naam: str) -> None:
-    """Verwijder een account; de laatste beheerder blijft staan."""
+    """Verwijder een account; de laatste roostermaker blijft staan."""
     with con:
         cursor = con.execute(
-            f"DELETE FROM gebruiker WHERE naam = ? AND (rol <> 'beheerder' OR {_NOG_EEN_BEHEERDER})",
+            f"DELETE FROM gebruiker WHERE naam = ? AND (rol <> 'roostermaker' OR {_NOG_EEN_ROOSTERMAKER})",
             (naam, naam),
         )
     if cursor.rowcount == 0:
-        raise OpslaanFout("Er moet minstens één beheerder overblijven.")
+        raise OpslaanFout("Er moet minstens één roostermaker overblijven.")

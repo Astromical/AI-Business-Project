@@ -347,7 +347,7 @@ def _pagina(pad, rol="roostermaker"):
 
 
 def test_importeren_alleen_voor_wie_gegevens_beheert(pad):
-    assert mag("roostermaker", "importeren") and mag("beheerder", "importeren")
+    assert mag("roostermaker", "importeren")
     assert not mag("leraar", "importeren")
     leraar = _pagina(pad, "leraar")
     assert any("geen toegang" in e.value for e in leraar.error)

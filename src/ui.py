@@ -91,10 +91,10 @@ def link_naar(recht: Recht, tekst: str | None = None) -> None:
 
 
 def inlogscherm() -> None:
-    """Toon het inlogformulier, of het aanmaken van de eerste beheerder."""
+    """Toon het inlogformulier, of het aanmaken van de eerste roostermaker."""
     pad = database_pad()
     if not service.heeft_gebruikers(pad):
-        _eerste_beheerder(pad)
+        _eerste_roostermaker(pad)
         return
     st.title("Inloggen")
     with st.form("inloggen"):
@@ -111,17 +111,17 @@ def inlogscherm() -> None:
             st.rerun()
 
 
-def _eerste_beheerder(pad: str) -> None:
+def _eerste_roostermaker(pad: str) -> None:
     """Formulier voor het allereerste account."""
-    st.title("Eerste beheerder aanmaken")
-    st.write("Er bestaat nog geen account. Maak eerst een beheerder aan.")
-    with st.form("eerste_beheerder"):
+    st.title("Eerste roostermaker aanmaken")
+    st.write("Er bestaat nog geen account. Maak eerst een roostermaker aan.")
+    with st.form("eerste_roostermaker"):
         naam = st.text_input("Gebruikersnaam")
         wachtwoord = st.text_input("Wachtwoord", type="password")
-        verstuurd = st.form_submit_button("Beheerder aanmaken")
+        verstuurd = st.form_submit_button("Roostermaker aanmaken")
     if verstuurd:
         try:
-            service.maak_eerste_beheerder(pad, naam, wachtwoord)
+            service.maak_eerste_roostermaker(pad, naam, wachtwoord)
         except OpslaanFout as fout:
             st.error(f"Niet aangemaakt: {fout}")
         else:
@@ -156,7 +156,7 @@ def _beheerknoppen(pad: str) -> str:
 
 
 def zijbalk() -> str:
-    """Toon wie is ingelogd en, voor de beheerder, de databaseknoppen; geef het pad terug."""
+    """Toon wie is ingelogd en, voor de roostermaker, de databaseknoppen; geef het pad terug."""
     pad = database_pad()
     gebruiker = huidige_gebruiker()
     with st.sidebar:

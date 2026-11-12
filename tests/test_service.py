@@ -192,15 +192,18 @@ def test_startpagina_toont_de_stappen_voor_een_lege_database(pad):
         "1. Gegevens invoeren", "2. Rooster berekenen", "3. Rooster delen"
     ]
     assert any("nog geen lessen" in i.value for i in at.info)
-    assert not any("voorbeelddata" in i.value for i in at.info)  # dat mag alleen de beheerder
-    assert _links(at) == ["Bestand importeren", "Gegevens zelf invullen of aanpassen", "Rooster berekenen"]
+    assert any("voorbeelddata" in i.value for i in at.info)
+    assert _links(at) == [
+        "Bestand importeren", "Gegevens zelf invullen of aanpassen", "Rooster berekenen",
+        "Accounts voor leraren beheren",
+    ]
 
 
 def test_startpagina_toont_wat_er_al_ingevoerd_is(pad):
     service.vul_voorbeeld(pad, "voorbeeld")
-    at = _startpagina(pad, "beheerder")
+    at = _startpagina(pad, "roostermaker")
     assert any("144 lesuren" in s.value for s in at.success)
-    assert "Accounts voor leraren beheren" in _links(at)
+    assert not at.info
 
 
 def test_startpagina_van_een_leraar_wijst_naar_mijn_rooster(pad):

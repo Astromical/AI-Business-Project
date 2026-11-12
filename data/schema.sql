@@ -45,6 +45,6 @@ CREATE TABLE IF NOT EXISTS ingepland (
 CREATE TABLE IF NOT EXISTS gebruiker (
     naam             TEXT  PRIMARY KEY,
     wachtwoord_hash  TEXT  NOT NULL,
-    rol              TEXT  NOT NULL CHECK (rol IN ('beheerder','roostermaker','leraar')),
+    rol              TEXT  NOT NULL CHECK (rol IN ('roostermaker','leraar')),
     leraar_id        TEXT  UNIQUE REFERENCES leraar(id) ON DELETE SET NULL
 );

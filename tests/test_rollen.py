@@ -67,12 +67,13 @@ def test_wachtwoord_staat_niet_leesbaar_in_de_database(pad):
 @pytest.mark.parametrize(
     ("rol", "recht", "verwacht"),
     [
-        ("beheerder", "accounts", True),
-        ("beheerder", "demodata", True),
+        ("roostermaker", "accounts", True),
+        ("roostermaker", "demodata", True),
         ("roostermaker", "gegevens", True),
         ("roostermaker", "rooster", True),
-        ("roostermaker", "accounts", False),
-        ("roostermaker", "demodata", False),
+        ("leraar", "accounts", False),
+        ("leraar", "demodata", False),
+        ("beheerder", "rooster", False),  # de rol beheerder bestaat niet meer
         ("leraar", "eigen_rooster", True),
         ("leraar", "rooster", False),
         ("leraar", "gegevens", False),
@@ -93,10 +94,10 @@ def test_inloggen(pad):
     assert service.log_in(pad, "onbekend", WACHTWOORD) is None
 
 
-def test_tweede_eerste_beheerder_wordt_geweigerd(pad):
-    service.maak_eerste_beheerder(pad, "baas", WACHTWOORD)
+def test_tweede_eerste_roostermaker_wordt_geweigerd(pad):
+    service.maak_eerste_roostermaker(pad, "baas", WACHTWOORD)
     with pytest.raises(OpslaanFout, match="al een account"):
-        service.maak_eerste_beheerder(pad, "indringer", WACHTWOORD)
+        service.maak_eerste_roostermaker(pad, "indringer", WACHTWOORD)
     assert [g.naam for g in service.gebruikers(pad)] == ["baas"]
 
 
@@ -107,21 +108,35 @@ def test_ongeldige_invoer_wordt_geweigerd(pad):
         service.maak_gebruiker(pad, "  ", WACHTWOORD, "leraar")
     service.maak_gebruiker(pad, "an", WACHTWOORD, "leraar")
     with pytest.raises(OpslaanFout, match="bestaat al"):
-        service.maak_gebruiker(pad, "AN", WACHTWOORD, "beheerder")
+        service.maak_gebruiker(pad, "AN", WACHTWOORD, "roostermaker")
     assert service.gebruikers(pad) == [Gebruiker("an", "leraar")]
 
 
-def test_laatste_beheerder_blijft_bestaan(pad):
-    service.maak_eerste_beheerder(pad, "baas", WACHTWOORD)
-    with pytest.raises(OpslaanFout, match="minstens één beheerder"):
+def test_laatste_roostermaker_blijft_bestaan(pad):
+    service.maak_eerste_roostermaker(pad, "baas", WACHTWOORD)
+    with pytest.raises(OpslaanFout, match="minstens één roostermaker"):
         service.verwijder_gebruiker(pad, "baas")
-    with pytest.raises(OpslaanFout, match="minstens één beheerder"):
+    with pytest.raises(OpslaanFout, match="minstens één roostermaker"):
         service.wijzig_gebruiker(pad, Gebruiker("baas", "leraar"))
-    service.maak_gebruiker(pad, "tweede", WACHTWOORD, "beheerder")
+    service.maak_gebruiker(pad, "tweede", WACHTWOORD, "roostermaker")
     service.wijzig_gebruiker(pad, Gebruiker("baas", "leraar"))
     assert service.zoek_gebruiker(pad, "baas").rol == "leraar"
-    with pytest.raises(OpslaanFout, match="minstens één beheerder"):
+    with pytest.raises(OpslaanFout, match="minstens één roostermaker"):
         service.verwijder_gebruiker(pad, "tweede")
+
+
+def test_oude_beheerder_wordt_roostermaker(tmp_path):
+    pad = tmp_path / "oud.db"
+    con = sqlite3.connect(pad)  # een database van vóór het schrappen van de rol beheerder
+    con.execute(
+        """CREATE TABLE gebruiker (naam TEXT PRIMARY KEY, wachtwoord_hash TEXT NOT NULL,
+           rol TEXT NOT NULL CHECK (rol IN ('beheerder','roostermaker','leraar')),
+           leraar_id TEXT UNIQUE)"""
+    )
+    con.execute("INSERT INTO gebruiker VALUES ('baas', ?, 'beheerder', NULL)", (auth.hash_wachtwoord(WACHTWOORD),))
+    con.commit()
+    con.close()
+    assert service.log_in(str(pad), "baas", WACHTWOORD) == Gebruiker("baas", "roostermaker")
 
 
 def test_nieuw_wachtwoord_vervangt_het_oude(pad):
@@ -183,8 +198,7 @@ def test_pagina_weigert_zonder_inloggen(pad, pagina):
         ("2_Rooster.py", "leraar", False),
         ("2_Rooster.py", "roostermaker", True),
         ("4_Gebruikers.py", "leraar", False),
-        ("4_Gebruikers.py", "roostermaker", False),
-        ("4_Gebruikers.py", "beheerder", True),
+        ("4_Gebruikers.py", "roostermaker", True),
     ],
 )
 def test_pagina_toegang_per_rol(pad, pagina, rol, toegelaten):
@@ -198,20 +212,21 @@ def test_pagina_toegang_per_rol(pad, pagina, rol, toegelaten):
         assert not at.table and not at.tabs and not at.dataframe
 
 
-def test_alleen_de_beheerder_ziet_de_databaseknoppen(pad):
+def test_alleen_de_roostermaker_ziet_de_databaseknoppen(pad):
     service.vul_voorbeeld(pad, "voorbeeld")
-    roostermaker = log_in_op_pagina(_pagina("2_Rooster.py"), pad, "roostermaker").run()
-    labels = [b.label for b in roostermaker.button]
+    leraar = log_in_op_pagina(_pagina("3_Mijn_rooster.py"), pad, "leraar").run()
+    labels = [b.label for b in leraar.button]
     assert "Uitloggen" in labels and "Database leegmaken" not in labels
-    assert not any(t.label == "Databasepad" for t in roostermaker.text_input)
-    beheerder = log_in_op_pagina(_pagina("2_Rooster.py"), pad, "beheerder").run()
-    assert "Database leegmaken" in [b.label for b in beheerder.button]
+    assert not any(t.label == "Databasepad" for t in leraar.text_input)
+    roostermaker = log_in_op_pagina(_pagina("2_Rooster.py"), pad, "roostermaker").run()
+    assert "Database leegmaken" in [b.label for b in roostermaker.button]
 
 
 def test_verwijderd_account_verliest_meteen_de_toegang(pad):
     service.vul_voorbeeld(pad, "voorbeeld")
     at = log_in_op_pagina(_pagina("2_Rooster.py"), pad, "roostermaker").run()
     assert not at.warning
+    service.maak_gebruiker(pad, "tweede", WACHTWOORD, "roostermaker")  # de laatste blijft altijd
     service.verwijder_gebruiker(pad, "test_roostermaker")
     at.run()
     assert any("Log eerst in" in w.value for w in at.warning)
@@ -220,6 +235,7 @@ def test_verwijderd_account_verliest_meteen_de_toegang(pad):
 def test_gewijzigde_rol_geldt_meteen(pad):
     service.vul_voorbeeld(pad, "voorbeeld")
     at = log_in_op_pagina(_pagina("2_Rooster.py"), pad, "roostermaker").run()
+    service.maak_gebruiker(pad, "tweede", WACHTWOORD, "roostermaker")  # de laatste blijft altijd
     service.wijzig_gebruiker(pad, Gebruiker("test_roostermaker", "leraar"))
     at.run()
     assert any("geen toegang" in e.value for e in at.error)
@@ -267,21 +283,21 @@ def test_mijn_rooster_zonder_koppeling_of_rooster(pad):
 # --- de hele weg door app.py ---
 
 
-def test_eerste_start_maakt_een_beheerder_en_logt_in(pad):
+def test_eerste_start_maakt_een_roostermaker_en_logt_in(pad):
     at = _app(pad).run()
     assert not at.exception
-    assert at.title[0].value == "Eerste beheerder aanmaken"
-    at = _vul_formulier_in(at, "Baas", WACHTWOORD, "Beheerder aanmaken")
+    assert at.title[0].value == "Eerste roostermaker aanmaken"
+    at = _vul_formulier_in(at, "Baas", WACHTWOORD, "Roostermaker aanmaken")
     assert not at.exception
     assert at.title[0].value == "Inloggen"
     at = _vul_formulier_in(at, "baas", WACHTWOORD, "Inloggen")
     assert not at.exception
     assert at.title[0].value == "Schoolrooster-solver"
-    assert any("baas (beheerder)" in c.value for c in at.sidebar.caption)
+    assert any("baas (roostermaker)" in c.value for c in at.sidebar.caption)
 
 
-def test_kort_wachtwoord_bij_eerste_beheerder_geeft_melding(pad):
-    at = _vul_formulier_in(_app(pad).run(), "baas", "kort", "Beheerder aanmaken")
+def test_kort_wachtwoord_bij_eerste_roostermaker_geeft_melding(pad):
+    at = _vul_formulier_in(_app(pad).run(), "baas", "kort", "Roostermaker aanmaken")
     assert any("minstens" in e.value for e in at.error)
     assert not service.heeft_gebruikers(pad)
 
@@ -303,9 +319,9 @@ def test_uitloggen_wist_de_sessie(pad):
     assert "gebruiker" not in at.session_state and "berekening" not in at.session_state
 
 
-def test_beheerder_maakt_een_account_op_de_pagina(pad):
+def test_roostermaker_maakt_een_account_op_de_pagina(pad):
     service.vul_voorbeeld(pad, "voorbeeld")
-    at = log_in_op_pagina(_pagina("4_Gebruikers.py"), pad, "beheerder").run()
+    at = log_in_op_pagina(_pagina("4_Gebruikers.py"), pad, "roostermaker").run()
     assert not at.exception
     velden = {t.label: t for t in at.text_input}
     velden["Gebruikersnaam"].set_value("nieuw")
@@ -325,7 +341,7 @@ def test_leraar_kan_niet_naar_een_verboden_pagina_springen(pad, pagina):
 
 
 def test_uitgelogde_bezoeker_krijgt_alleen_het_inlogscherm(pad):
-    service.maak_gebruiker(pad, "an", WACHTWOORD, "beheerder")
+    service.maak_gebruiker(pad, "an", WACHTWOORD, "roostermaker")
     at = _app(pad).run()
     assert at.title[0].value == "Inloggen"
     with pytest.raises(ValueError, match="Could not find a navigation page"):

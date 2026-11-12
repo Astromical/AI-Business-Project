@@ -209,14 +209,14 @@ def _controleer_wachtwoord(wachtwoord: str) -> None:
         raise OpslaanFout(f"Een wachtwoord heeft minstens {auth.MINIMALE_LENGTE} tekens.")
 
 
-def maak_eerste_beheerder(pad: str | Path, naam: str, wachtwoord: str) -> None:
-    """Maak de eerste beheerder; werkt alleen zolang er geen enkel account is."""
+def maak_eerste_roostermaker(pad: str | Path, naam: str, wachtwoord: str) -> None:
+    """Maak de eerste roostermaker; werkt alleen zolang er geen enkel account is."""
     naam = _schone_naam(naam)
     _controleer_invoer(naam, wachtwoord)
     con = open_database(pad)
     try:
-        if not db.voeg_eerste_beheerder_toe(con, naam, auth.hash_wachtwoord(wachtwoord)):
-            raise OpslaanFout("Er bestaat al een account. Log in of vraag het aan de beheerder.")
+        if not db.voeg_eerste_roostermaker_toe(con, naam, auth.hash_wachtwoord(wachtwoord)):
+            raise OpslaanFout("Er bestaat al een account. Log in of vraag het aan de roostermaker.")
     finally:
         con.close()
 

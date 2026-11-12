@@ -11,9 +11,9 @@ DAGEN: tuple[str, ...] = ("maandag", "dinsdag", "woensdag", "donderdag", "vrijda
 LokaalType = Literal["regulier", "lab", "gym"]
 Ernst = Literal["fout", "waarschuwing"]
 Status = Literal["optimaal", "geldig", "onoplosbaar", "geen_oplossing_binnen_tijd"]
-Rol = Literal["beheerder", "roostermaker", "leraar"]
+Rol = Literal["roostermaker", "leraar"]
 
-ROLLEN: tuple[Rol, ...] = ("beheerder", "roostermaker", "leraar")
+ROLLEN: tuple[Rol, ...] = ("roostermaker", "leraar")
 
 STANDAARD_GEWICHTEN: dict[str, int] = {"Z1": 10, "Z2": 5, "Z3": 5, "Z4": 2}
 
