@@ -622,6 +622,22 @@ Teamkeuze, op branch `feature/conversie`: een beheerder valt buiten de scope van
 
 **Open punten:** elke roostermaker kan accounts beheren en de hele database leegmaken.
 
+### Rol bovenaan, uitloggen verplaatst, minder labels (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`.
+
+**Bestanden:** `src/ui.py`, `src/auth.py`, `src/seed.py`, `README.md`, `tests/test_rollen.py`, `tests/test_service.py`.
+
+**Wat er veranderd is:**
+
+- Bovenaan elke pagina staat links de rol in het groot en vet, met daaronder "Ingelogd als ...". De knop Uitloggen staat rechts op dezelfde regel, niet meer in de zijbalk.
+- De roostermaker heeft geen pagina Mijn rooster meer (recht `eigen_rooster` weg). Alleen leraren zien die pagina.
+- De namen in de voorbeelddata hebben geen "(voorbeeld)" meer. De data blijft als voorbeeld gelabeld: in de docstring van `src/seed.py` en met `LABEL` in de zijbalk onder de voorbeeldknoppen. In `data/rooster.db` is het label ook uit 10 leraarnamen en 7 lokaalnamen gehaald.
+
+**Testresultaat:** volledige suite 255 geslaagd.
+
+**Open punten:** niet in de browser bekeken. Teamafspraak om na te kijken: CLAUDE.md vraagt dat voorbeelddata "als voorbeeld gelabeld" is; de namen zelf dragen dat label niet meer.
+
 ## Geblokkeerd
 
 Niets.

@@ -155,18 +155,26 @@ def _beheerknoppen(pad: str) -> str:
     return pad
 
 
+def _kopregel(gebruiker: Gebruiker) -> None:
+    """Bovenaan elke pagina: links de rol in het groot, rechts de knop om uit te loggen."""
+    links, rechts = st.columns([5, 1], vertical_alignment="center")
+    links.subheader(gebruiker.rol.capitalize(), anchor=False)
+    links.caption(f"Ingelogd als {gebruiker.naam}")
+    if rechts.button("Uitloggen", icon=":material/logout:"):
+        _vergeet_sessie()
+        st.rerun()
+
+
 def zijbalk() -> str:
-    """Toon wie is ingelogd en, voor de roostermaker, de databaseknoppen; geef het pad terug."""
+    """Toon de kopregel en, voor de roostermaker, de databaseknoppen; geef het pad terug."""
     pad = database_pad()
     gebruiker = huidige_gebruiker()
-    with st.sidebar:
-        if gebruiker is not None:
-            st.caption(f"Ingelogd als {gebruiker.naam} ({gebruiker.rol})")
-            if st.button("Uitloggen"):
-                _vergeet_sessie()
-                st.rerun()
-            if mag(gebruiker.rol, "demodata"):
-                pad = _beheerknoppen(pad)
+    if gebruiker is None:
+        return pad
+    _kopregel(gebruiker)
+    if mag(gebruiker.rol, "demodata"):
+        with st.sidebar:
+            pad = _beheerknoppen(pad)
     return pad
 
 

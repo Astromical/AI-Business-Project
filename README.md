@@ -50,7 +50,7 @@ python -m src.cli check                     # berekenen en onafhankelijk control
 | Voorbeelddata laden, database leegmaken, databasepad | ja | nee |
 | Gegevens aanpassen en importeren | ja | nee |
 | Rooster berekenen, opslaan en volledig bekijken | ja | nee |
-| Eigen rooster bekijken (als er een leraar gekoppeld is) | ja | ja |
+| Eigen rooster bekijken (als er een leraar gekoppeld is) | nee | ja |
 
 Een aparte rol beheerder valt buiten dit project. Accounts met de oude rol beheerder worden bij het openen van de database roostermaker.
 

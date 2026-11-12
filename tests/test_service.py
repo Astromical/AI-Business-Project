@@ -189,7 +189,7 @@ def test_startpagina_toont_de_stappen_voor_een_lege_database(pad):
     at = _startpagina(pad, "roostermaker")
     assert not at.exception
     assert [k.value for k in at.subheader] == [
-        "1. Gegevens invoeren", "2. Rooster berekenen", "3. Rooster delen"
+        "Roostermaker", "1. Gegevens invoeren", "2. Rooster berekenen", "3. Rooster delen"
     ]
     assert any("nog geen lessen" in i.value for i in at.info)
     assert any("voorbeelddata" in i.value for i in at.info)
@@ -211,5 +211,5 @@ def test_startpagina_van_een_leraar_wijst_naar_mijn_rooster(pad):
     leraar = service.laad(pad)[0].leraren[0].id
     at = _startpagina(pad, "leraar", leraar)
     assert not at.exception
-    assert not at.subheader
+    assert [k.value for k in at.subheader] == ["Leraar"]
     assert _links(at) == ["Mijn rooster bekijken"]

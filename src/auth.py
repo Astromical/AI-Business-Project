@@ -16,9 +16,7 @@ MINIMALE_LENGTE = 8
 _N, _R, _P = 2**14, 8, 1  # scrypt-kosten; staan ook in de hash, dus later aan te passen
 
 RECHTEN: dict[Rol, frozenset[Recht]] = {
-    "roostermaker": frozenset(
-        {"accounts", "demodata", "gegevens", "importeren", "rooster", "eigen_rooster"}
-    ),
+    "roostermaker": frozenset({"accounts", "demodata", "gegevens", "importeren", "rooster"}),
     "leraar": frozenset({"eigen_rooster"}),
 }
 

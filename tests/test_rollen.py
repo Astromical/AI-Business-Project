@@ -75,6 +75,7 @@ def test_wachtwoord_staat_niet_leesbaar_in_de_database(pad):
         ("leraar", "demodata", False),
         ("beheerder", "rooster", False),  # de rol beheerder bestaat niet meer
         ("leraar", "eigen_rooster", True),
+        ("roostermaker", "eigen_rooster", False),
         ("leraar", "rooster", False),
         ("leraar", "gegevens", False),
         ("onbekend", "eigen_rooster", False),
@@ -293,7 +294,9 @@ def test_eerste_start_maakt_een_roostermaker_en_logt_in(pad):
     at = _vul_formulier_in(at, "baas", WACHTWOORD, "Inloggen")
     assert not at.exception
     assert at.title[0].value == "Schoolrooster-solver"
-    assert any("baas (roostermaker)" in c.value for c in at.sidebar.caption)
+    assert at.subheader[0].value == "Roostermaker"  # de rol staat linksboven
+    assert any("Ingelogd als baas" in c.value for c in at.caption)
+    assert not any("Uitloggen" in b.label for b in at.sidebar.button)
 
 
 def test_kort_wachtwoord_bij_eerste_roostermaker_geeft_melding(pad):
