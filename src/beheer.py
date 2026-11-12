@@ -204,10 +204,14 @@ def _ontbrekende_tijdslots(con: sqlite3.Connection, rijen: tuple[LesRij, ...]) -
     return [slot for slot in nodig if slot not in bestaand]
 
 
+# soort lokaal -> naam voor lokalen die de import zelf aanmaakt
+LOKAALNAAM: dict[str, str] = {"regulier": "Lokaal", "lab": "Labo", "gym": "Sporthal"}
+
+
 def _ontbrekende_lokalen(
     con: sqlite3.Connection, rijen: tuple[LesRij, ...], tijdslots: int
 ) -> list[dict]:
-    """Automatische lokalen voor elke soort waarvan er te weinig zijn."""
+    """Lokalen voor elke soort waarvan er te weinig zijn, met een gewone naam (Lokaal 1, Labo 1, ...)."""
     lokalen = db.lees_tabel(con, "lokaal")
     bezet = {r["id"] for r in lokalen}
     uren = Counter()
@@ -222,8 +226,9 @@ def _ontbrekende_lokalen(
         nodig = max(len(samen), math.ceil(uren[soort] / (tijdslots * BEZETTING_LOKALEN)))
         aanwezig = sum(r["type"] == soort for r in lokalen)
         for nummer in range(aanwezig + 1, nodig + 1):
-            id_ = _vrij_id(("auto", soort, str(nummer)), bezet)
-            nieuw.append({"id": id_, "naam": f"Lokaal {nummer} ({soort}, automatisch)", "type": soort})
+            naam = f"{LOKAALNAAM.get(soort, 'Lokaal')} {nummer}"
+            id_ = _vrij_id((naam,), bezet)
+            nieuw.append({"id": id_, "naam": naam, "type": soort})
     return nieuw
 
 

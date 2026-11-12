@@ -727,6 +727,16 @@ Teamkeuze, op branch `feature/conversie`: de pagina Importeren zet CSV, Excel, J
 
 **Open punten:** het pakket `mcp` staat nog in `.venv`; het wordt niet meer gebruikt.
 
+### Lokalen van de import krijgen een gewone naam (13 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. Lokalen die de import of een dataset zelf aanmaakt, heetten "Lokaal 1 (regulier, automatisch)" met id `AUTO-REGULIER-1`. Nu heten ze "Lokaal 1", "Labo 1" of "Sporthal 1" (id `LOKAAL-1`, ...). De melding na het importeren zegt "lokalen" in plaats van "automatische lokalen". In `data/rooster.db` zijn de twee bestaande lokalen hernoemd.
+
+**Bestanden:** `src/beheer.py` (`LOKAALNAAM`), `pages/6_Importeren.py`, `README.md`.
+
+**Testresultaat:** volledige suite 260 geslaagd.
+
+**Open punten:** aan de naam is niet meer te zien dat een lokaal niet echt bestaat.
+
 ## Geblokkeerd
 
 Niets.

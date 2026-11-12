@@ -55,7 +55,7 @@ if st.button("Lessen toevoegen", type="primary", disabled=not (akkoord and uitko
         st.session_state["uploads"] = uploads + 1
         st.session_state["import_melding"] = (
             f"Toegevoegd: {lessen} nieuwe lessen, {leraren} nieuwe leraren, "
-            f"{tijdslots} tijdslots en {lokalen} automatische lokalen."
+            f"{tijdslots} tijdslots en {lokalen} lokalen."
         )
         st.rerun()
     finally:
