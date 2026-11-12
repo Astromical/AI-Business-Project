@@ -226,7 +226,7 @@ def test_alleen_de_roostermaker_ziet_de_databaseknoppen(pad):
 def test_roostermaker_laadt_een_gekozen_voorbeeld(pad):
     service.maak_eerste_roostermaker(pad, "baas", WACHTWOORD)
     at = log_in_op_pagina(_pagina("2_Rooster.py"), pad, "roostermaker").run()
-    at.sidebar.radio(key="voorbeeld_variant").set_value("onmogelijk").run()
+    at.sidebar.selectbox(key="voorbeeld_variant").set_value("onmogelijk").run()
     at = next(b for b in at.sidebar.button if b.label == "Voorbeeld laden").click().run()
     assert not at.exception
     assert service.aantallen(service.laad(pad)[0])["Klassen"] == 6
@@ -358,3 +358,52 @@ def test_uitgelogde_bezoeker_krijgt_alleen_het_inlogscherm(pad):
     assert at.title[0].value == "Inloggen"
     with pytest.raises(ValueError, match="Could not find a navigation page"):
         at.switch_page("pages/2_Rooster.py")
+
+
+# --- ingelogd blijven na vernieuwen ---
+
+
+def test_sessiecode_klopt_alleen_ongewijzigd_en_op_tijd():
+    sleutel = b"s" * 32
+    code = auth.maak_sessiecode("an", sleutel, nu=1000)
+    assert auth.lees_sessiecode(code, sleutel, nu=1000) == "an"
+    assert auth.lees_sessiecode(code, b"x" * 32, nu=1000) is None  # andere sleutel
+    assert auth.lees_sessiecode(code, sleutel, nu=1000 + auth.SESSIE_DUUR_S + 1) is None  # verlopen
+    naam, vervalt, handtekening = code.split(".")
+    vervalst = auth.maak_sessiecode("baas", sleutel, nu=1000).split(".")[0]
+    assert auth.lees_sessiecode(f"{vervalst}.{vervalt}.{handtekening}", sleutel, nu=1000) is None
+    assert auth.lees_sessiecode("onzin", sleutel, nu=1000) is None
+    assert auth.lees_sessiecode("a.b.é", sleutel, nu=1000) is None
+
+
+def test_vernieuwen_houdt_de_gebruiker_ingelogd(pad):
+    service.maak_gebruiker(pad, "an", WACHTWOORD, "roostermaker")
+    at = _vul_formulier_in(_app(pad).run(), "an", WACHTWOORD, "Inloggen")
+    code = at.query_params["sessie"]
+    assert code
+    vernieuwd = _app(pad)  # nieuwe sessie, zelfde adres
+    vernieuwd.query_params["sessie"] = code
+    vernieuwd.run()
+    assert not vernieuwd.exception
+    assert vernieuwd.title[0].value == "Schoolrooster-solver"
+    vervalst = _app(pad)
+    vervalst.query_params["sessie"] = code[:-2] + "xx"
+    assert vervalst.run().title[0].value == "Inloggen"
+
+
+def test_uitloggen_haalt_de_sessiecode_weg(pad):
+    service.maak_gebruiker(pad, "an", WACHTWOORD, "roostermaker")
+    at = _vul_formulier_in(_app(pad).run(), "an", WACHTWOORD, "Inloggen")
+    at = next(b for b in at.button if b.label == "Uitloggen").click().run()
+    assert "sessie" not in at.query_params
+    assert at.title[0].value == "Inloggen"
+
+
+def test_verwijderd_account_kan_niet_terug_met_een_oude_code(pad):
+    service.maak_gebruiker(pad, "an", WACHTWOORD, "roostermaker")
+    service.maak_gebruiker(pad, "tweede", WACHTWOORD, "roostermaker")
+    code = service.maak_sessiecode(pad, "an")
+    service.verwijder_gebruiker(pad, "an")
+    at = _app(pad)
+    at.query_params["sessie"] = code
+    assert at.run().title[0].value == "Inloggen"

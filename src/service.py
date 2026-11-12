@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -233,6 +235,29 @@ def _controleer_wachtwoord(wachtwoord: str) -> None:
     """Weiger een te kort wachtwoord."""
     if len(wachtwoord) < auth.MINIMALE_LENGTE:
         raise OpslaanFout(f"Een wachtwoord heeft minstens {auth.MINIMALE_LENGTE} tekens.")
+
+
+def _sessiesleutel(pad: str | Path) -> bytes:
+    """De geheime sleutel voor sessiecodes, naast de database; wordt aangemaakt als hij ontbreekt."""
+    bestand = Path(pad).parent / ".sessiesleutel"
+    bestand.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(bestand, "xb") as uit:  # nooit een bestaande sleutel overschrijven
+            uit.write(os.urandom(32))
+        bestand.chmod(0o600)
+    except FileExistsError:
+        pass
+    return bestand.read_bytes()
+
+
+def maak_sessiecode(pad: str | Path, naam: str) -> str:
+    """Een sessiecode voor deze gebruiker."""
+    return auth.maak_sessiecode(naam, _sessiesleutel(pad), time.time())
+
+
+def naam_uit_sessiecode(pad: str | Path, code: str) -> str | None:
+    """De gebruikersnaam uit een geldige sessiecode, of None."""
+    return auth.lees_sessiecode(code, _sessiesleutel(pad), time.time())
 
 
 def maak_eerste_roostermaker(pad: str | Path, naam: str, wachtwoord: str) -> None:

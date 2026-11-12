@@ -50,3 +50,37 @@ def controleer_wachtwoord(wachtwoord: str, opgeslagen: str) -> bool:
     except ValueError:
         return False
     return hmac.compare_digest(berekend, verwacht)
+
+
+# --- sessiecode: blijft ingelogd na vernieuwen van de pagina ---
+
+SESSIE_DUUR_S = 8 * 3600
+
+
+def _b64(gegevens: bytes) -> str:
+    """URL-veilige base64 zonder opvulling."""
+    return base64.urlsafe_b64encode(gegevens).decode().rstrip("=")
+
+
+def _onderteken(deel: str, sleutel: bytes) -> str:
+    """De HMAC-handtekening van een deel van de code."""
+    return _b64(hmac.new(sleutel, deel.encode(), hashlib.sha256).digest())
+
+
+def maak_sessiecode(naam: str, sleutel: bytes, nu: float) -> str:
+    """Een ondertekende code die bewijst dat naam is ingelogd, geldig tot SESSIE_DUUR_S na nu."""
+    deel = f"{_b64(naam.encode())}.{int(nu) + SESSIE_DUUR_S}"
+    return f"{deel}.{_onderteken(deel, sleutel)}"
+
+
+def lees_sessiecode(code: str, sleutel: bytes, nu: float) -> str | None:
+    """De naam uit een geldige, niet verlopen code; anders None."""
+    try:
+        naam_b64, vervalt, handtekening = code.split(".")
+        if not hmac.compare_digest(handtekening, _onderteken(f"{naam_b64}.{vervalt}", sleutel)):
+            return None
+        if int(vervalt) < nu:
+            return None
+        return base64.urlsafe_b64decode(naam_b64 + "=" * (-len(naam_b64) % 4)).decode()
+    except (ValueError, TypeError, UnicodeDecodeError):
+        return None

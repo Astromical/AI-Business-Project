@@ -45,10 +45,33 @@ def database_pad() -> str:
 
 
 def _vergeet_sessie() -> None:
-    """Wis alles van deze gebruiker uit de sessie; alleen het databasepad blijft."""
+    """Wis alles van deze gebruiker uit de sessie en de adresbalk; alleen het databasepad blijft."""
     for sleutel in list(st.session_state):
         if sleutel != "pad":
             del st.session_state[sleutel]
+    if "sessie" in st.query_params:
+        del st.query_params["sessie"]
+
+
+def _naam_uit_adres() -> str | None:
+    """De gebruiker uit de sessiecode in de adresbalk, bijvoorbeeld na het vernieuwen."""
+    code = st.query_params.get("sessie")
+    if not code:
+        return None
+    naam = service.naam_uit_sessiecode(database_pad(), code)
+    if naam is None:  # verlopen of vervalst
+        del st.query_params["sessie"]
+    else:
+        st.session_state["sessie"] = code
+    return naam
+
+
+def _bewaar_in_adres(naam: str) -> None:
+    """Zet de sessiecode in de adresbalk, zodat vernieuwen de login niet wist."""
+    if "sessie" not in st.session_state:
+        st.session_state["sessie"] = service.maak_sessiecode(database_pad(), naam)
+    if st.query_params.get("sessie") != st.session_state["sessie"]:
+        st.query_params["sessie"] = st.session_state["sessie"]
 
 
 def huidige_gebruiker() -> Gebruiker | None:
@@ -56,12 +79,15 @@ def huidige_gebruiker() -> Gebruiker | None:
 
     Zo geldt een gewijzigde rol meteen en verliest een verwijderd account meteen zijn toegang.
     """
-    naam = st.session_state.get("gebruiker")
+    naam = st.session_state.get("gebruiker") or _naam_uit_adres()
     if naam is None:
         return None
     gebruiker = service.zoek_gebruiker(database_pad(), naam)
     if gebruiker is None:
         _vergeet_sessie()
+        return None
+    st.session_state["gebruiker"] = gebruiker.naam
+    _bewaar_in_adres(gebruiker.naam)
     return gebruiker
 
 
@@ -166,15 +192,12 @@ def _voorbeeldkeuze(pad: str) -> None:
     """Een voorbeeld of dataset kiezen en laden, met uitleg over wat er vervangen wordt."""
     keuzes = _keuzes()
     with st.expander("Voorbeelddata", icon=":material/science:"):
-        keuze = st.radio(
-            "Kies een voorbeeld",
-            list(keuzes),
-            format_func=lambda k: keuzes[k][0],
-            captions=[uitleg for _, uitleg in keuzes.values()],
-            key="voorbeeld_variant",
+        keuze = st.selectbox(
+            "Kies een voorbeeld", list(keuzes), format_func=lambda k: keuzes[k][0], key="voorbeeld_variant"
         )
         label = LABEL if keuze in VOORBEELDEN else "Echte gegevens: niet in git."
-        st.caption(f"Vervangt alle lessen, leraren, lokalen en het bewaarde rooster. Accounts blijven. {label}")
+        st.caption(f"{keuzes[keuze][1]} {label}")
+        st.caption("Vervangt alle lessen, leraren, lokalen en het bewaarde rooster. Accounts blijven.")
         if st.button("Voorbeeld laden", type="primary", width="stretch"):
             try:
                 _laad_keuze(pad, keuze)

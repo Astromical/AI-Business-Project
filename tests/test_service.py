@@ -79,7 +79,7 @@ def test_pagina_berekent_rooster(pad):
     assert waarden["Status"] in ("optimaal", "geldig")
     # de drie weergaven staan er, elk met een keuzelijst en een tabel
     assert len(at.tabs) == 3
-    assert len(at.selectbox) == 3
+    assert len(at.main.selectbox) == 3  # de keuzelijst in de zijbalk telt niet mee
     assert len(at.table) == 3
 
 
@@ -241,7 +241,7 @@ def test_dataset_is_te_kiezen_in_de_zijbalk(pad, tmp_path, monkeypatch):
     (map_ / "Testklas.csv").write_text("klas,vak,leraar,uren_per_week\n9Z,wiskunde,Jan,4\n")
     monkeypatch.setattr(service, "DATASETS_MAP", map_)
     at = log_in_op_pagina(AppTest.from_file(str(ROOT / "pages" / "2_Rooster.py"), default_timeout=60), pad).run()
-    at.sidebar.radio(key="voorbeeld_variant").set_value("dataset:Testklas").run()
+    at.sidebar.selectbox(key="voorbeeld_variant").set_value("dataset:Testklas").run()
     at = next(b for b in at.sidebar.button if b.label == "Voorbeeld laden").click().run()
     assert not at.exception
     assert service.laad(pad)[0].klassen == ("9Z",)

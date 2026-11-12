@@ -142,7 +142,7 @@ De volledige testsuite duurt ongeveer vijf minuten, omdat een deel van de tests 
 - Een lesuur is altijd één uur; er zijn geen lessen van twee uur.
 - Geen keuzevakken over meerdere klassen, geen lokaalcapaciteit en klasgrootte, geen herplannen na ziekte.
 - Geen serverdatabase: het is één SQLite-bestand, bedoeld voor kleinschalig gebruik.
-- De rollen zijn bedoeld voor het prototype, niet voor echte schoolgegevens op internet: er is geen HTTPS, geen blokkering na foute inlogpogingen en geen herstel via e-mail. Na het vernieuwen van de pagina log je opnieuw in.
+- De rollen zijn bedoeld voor het prototype, niet voor echte schoolgegevens op internet: er is geen HTTPS, geen blokkering na foute inlogpogingen en geen herstel via e-mail. Na het inloggen staat een ondertekende sessiecode in de adresbalk (`?sessie=...`), zodat je na het vernieuwen 8 uur ingelogd blijft; uitloggen haalt de code weg. Deel die link dus niet: wie hem heeft, is tot de code verloopt als jou ingelogd. De sleutel staat in `data/.sessiesleutel` (niet in git); dat bestand verwijderen logt iedereen uit.
 - Er is geen concept of publicatie: elk rooster dat wordt opgeslagen is meteen zichtbaar voor leraren.
 - Ben je het wachtwoord van de enige roostermaker kwijt, dan is er geen herstelfunctie in de app.
 - De lijst zware vakken (Z4) staat alleen in `config.toml`; de app toont ze, maar je kunt ze daar niet wijzigen.

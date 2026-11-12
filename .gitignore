@@ -14,3 +14,6 @@ data/*.db
 
 # Echte AP-gegevens, alleen lokaal
 data/datasets/
+
+# Geheime sleutel voor sessiecodes
+data/.sessiesleutel

@@ -698,6 +698,25 @@ Op verzoek van het team, op branch `feature/conversie`.
 
 **Open punten:** niet in de browser bekeken.
 
+### Ingelogd blijven na vernieuwen, kortere voorbeeldkeuze (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`.
+
+**Bestanden:** `src/auth.py` (`maak_sessiecode`, `lees_sessiecode`), `src/service.py`, `src/ui.py`, `.gitignore`, `README.md`, `tests/test_rollen.py`, `tests/test_service.py`.
+
+**Wat er veranderd is:**
+
+- Na het inloggen staat een met HMAC-SHA256 ondertekende sessiecode in de adresbalk (`?sessie=...`), 8 uur geldig. Vernieuwen houdt je ingelogd; uitloggen haalt de code weg. De rol wordt nog altijd bij elke klik uit de database gelezen, dus een verwijderd account komt er met een oude code niet meer in. De sleutel staat in `.sessiesleutel` naast de database (niet in git). Geen nieuw pakket, geen nieuwe tabel.
+- Voorbeelddata is een keuzelijst in plaats van negen keuzerondjes met uitleg; alleen de uitleg van de gekozen optie staat eronder.
+- De database werd niet leeggemaakt bij vernieuwen: alleen een berekend maar niet opgeslagen rooster verdwijnt, zoals PLAN.md (S3.3) het wil. Dat blijft zo (teamkeuze).
+
+**Testresultaat:** volledige suite 264 geslaagd vóór de keuzelijst. Daarna `tests/test_service.py` en `tests/test_rollen.py` opnieuw: 77 geslaagd en 1 aangepast (`test_pagina_berekent_rooster` telt nu alleen de keuzelijsten in de pagina), die slaagt ook.
+
+**Open punten:**
+
+- Wie de link met `?sessie=` heeft, is tot de code verloopt ingelogd als die gebruiker. Een gewijzigd wachtwoord maakt oude codes niet ongeldig.
+- `test_pagina_berekent_rooster` en de keuzelijst lezen de echte map `data/datasets/`; zonder die map werkt alles ook.
+
 ## Geblokkeerd
 
 Niets.
