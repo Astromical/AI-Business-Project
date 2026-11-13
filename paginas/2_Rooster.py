@@ -21,7 +21,7 @@ if not data.lessen:
 
 kolommen = st.columns(5)
 for kolom, (naam, aantal) in zip(kolommen, service.aantallen(data).items()):
-    kolom.metric(naam, aantal)
+    kolom.metric("Docenten" if naam == "Leraren" else naam, aantal)
 
 for melding in meldingen:
     if melding.ernst == "fout":
@@ -93,12 +93,12 @@ if berekening is not None:
             file_name="rooster.csv",
             mime="text/csv",
         )
-        tabs = st.tabs(["Per klas", "Per leraar", "Per lokaal"])
+        tabs = st.tabs(["Per klas", "Per docent", "Per lokaal"])
         for tab, soort in zip(tabs, SOORTEN):
             with tab:
                 opties = keuzes(data, soort)
                 id_ = st.selectbox(
-                    f"Kies een {soort}",
+                    f"Kies een {'docent' if soort == 'leraar' else soort}",
                     [i for i, _ in opties],
                     format_func=dict(opties).get,
                     key=f"keuze_{soort}",

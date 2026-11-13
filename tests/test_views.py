@@ -47,7 +47,7 @@ def test_html_zet_vak_leraar_en_lokaal_onder_elkaar(klein_probleem, klein_rooste
     assert "<b>wiskunde</b><span>Jan</span><span>Lokaal 1</span>" in html
     assert f"background:{vak_kleur('wiskunde')}" in html
     assert html.count('class="les"') == 4 and html.count('class="leeg"') == 2  # 1A: 4 lesuren, 6 slots
-    assert "<th>Maandag</th>" in html and ">Uur 1<" in html
+    assert "<th>Maandag</th>" in html and '<th class="uur">1</th>' in html and "Uur" not in html
 
 
 def test_html_ontsnapt_namen(klein_probleem, klein_rooster):

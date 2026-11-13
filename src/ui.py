@@ -25,10 +25,13 @@ PAGINAS: dict[Recht, tuple[str, str]] = {
     "accounts": ("paginas/4_Gebruikers.py", "Gebruikers"),
 }
 
+# Hoe een rol in de app heet; intern blijft de rol "leraar".
+ROL_NAMEN: dict[str, str] = {"roostermaker": "Roostermaker", "leraar": "Docent"}
+
 # Naam van elke gebouwde zachte regel, voor de schuifregelaars en de tellingen.
 ZACHTE_REGEL_NAMEN: dict[str, str] = {
     "Z1": "Tussenuren klassen",
-    "Z2": "Tussenuren leraren",
+    "Z2": "Tussenuren docenten",
     "Z3": "Dubbele vakuren",
     "Z4": "Zware vakken laatste uur",
 }
@@ -287,7 +290,7 @@ def _regelinstellingen() -> Instellingen:
 def _kopregel(gebruiker: Gebruiker) -> None:
     """Bovenaan elke pagina: links de rol in het groot, rechts de knop om uit te loggen."""
     links, rechts = st.columns([5, 1], vertical_alignment="center")
-    links.subheader(gebruiker.rol.capitalize(), anchor=False)
+    links.subheader(ROL_NAMEN.get(gebruiker.rol, gebruiker.rol), anchor=False)
     if rechts.button("Uitloggen", icon=":material/logout:"):
         _vergeet_sessie()
         st.rerun()

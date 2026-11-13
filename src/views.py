@@ -85,7 +85,7 @@ ROOSTER_CSS = """
 .rooster { width: 100%; min-width: 640px; border-collapse: separate; border-spacing: 6px;
   table-layout: fixed; }
 .rooster th { text-align: left; font-weight: 600; padding: 2px 4px; }
-.rooster th.uur { width: 4.5rem; font-weight: 500; opacity: .7; vertical-align: top; }
+.rooster th.uur { width: 2rem; font-weight: 500; opacity: .7; vertical-align: top; }
 .rooster td { vertical-align: top; padding: 0; height: 4.6rem; }
 .rooster .les { height: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px;
   border-left: 5px solid rgba(0, 0, 0, .28); color: #1a1a1a; line-height: 1.3; }
@@ -121,7 +121,7 @@ def rooster_html(
     uren = sorted({slot.uur for slot in data.tijdslots})
     kop = "".join(f"<th>{html.escape(dag.capitalize())}</th>" for dag in data.dagen)
     rijen = "".join(
-        f'<tr><th class="uur">Uur {uur}</th>'
+        f'<tr><th class="uur">{uur}</th>'
         + "".join(_cel(per_slot.get((dag, uur)), soort, data) for dag in data.dagen)
         + "</tr>"
         for uur in uren

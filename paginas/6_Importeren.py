@@ -36,7 +36,8 @@ except ConversieFout as fout:
 
 for melding in uitkomst.meldingen:
     (st.error if melding.ernst == "fout" else st.warning)(melding.tekst)
-st.dataframe(pd.DataFrame(uitkomst.rijen, columns=KOLOMMEN), hide_index=True)
+voorbeeld = [(r.klas, r.vak, r.leraar, r.uren_per_week, r.soort_lokaal) for r in uitkomst.rijen]
+st.dataframe(pd.DataFrame(voorbeeld, columns=KOLOMMEN), hide_index=True)
 st.caption(f"{len(uitkomst.rijen)} lessen, {sum(r.uren_per_week for r in uitkomst.rijen)} lesuren per week.")
 st.download_button("Download als CSV", naar_csv(uitkomst.rijen), file_name="lessen.csv", mime="text/csv")
 

@@ -777,6 +777,21 @@ Op verzoek van het team, op branch `feature/conversie`. Op de pagina Gebruikers 
 
 **Open punten:** een leraar kan het eigen wachtwoord niet wijzigen; een kwijtgeraakt wachtwoord zet de roostermaker opnieuw.
 
+### Eén wachtwoord voor leraren, "docent" op Rooster, uurnummers (13 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`.
+
+- Voorlopig hebben alle leraren hetzelfde wachtwoord, `docent123` (`LERAAR_WACHTWOORD` in `src/auth.py`). **Accounts maken voor alle leraren** gebruikt het; er is geen lijst met willekeurige wachtwoorden meer. Bij een leraaraccount zet **Terugzetten naar docent123** het wachtwoord terug; zelf een wachtwoord kiezen kan nog. De bestaande leraaraccounts in `data/rooster.db` staan op `docent123`.
+- "Docent" in plaats van "leraar" alleen op de pagina Rooster (aantallen, tabblad, keuzelijst, regel Z2) en als naam van de rol (`ROL_NAMEN` in `src/ui.py`: linksboven, Mijn rooster, rol in Gebruikers). Intern, in de meldingen van de onderliggende code en in het CSV-formaat blijft het `leraar`.
+- In het rooster staan de uren als 1, 2, 3 in plaats van "Uur 1".
+- Het voorbeeld op Importeren toonde de leraar als "None" na een tussentijdse wijziging van de kolomnaam; het voorbeeld neemt de kolommen nu op volgorde.
+
+**Bestanden:** `src/auth.py`, `src/service.py`, `src/ui.py`, `src/views.py`, `paginas/2_Rooster.py`, `paginas/3_Mijn_rooster.py`, `paginas/4_Gebruikers.py`, `paginas/6_Importeren.py`, `README.md`, `tests/`.
+
+**Testresultaat:** volledige suite 266 geslaagd.
+
+**Open punten:** één gedeeld wachtwoord betekent dat wie de code van een collega kent, als die collega kan inloggen. Alleen voor het prototype.
+
 ## Geblokkeerd
 
 Niets.

@@ -358,6 +358,8 @@ def test_uploaden_toont_eerst_een_voorbeeld_en_voegt_pas_daarna_toe(pad):
     at.file_uploader[0].upload("lessen.csv", b"klas;vak;docent;uren\n1A;wiskunde;Jan;4\n", "text/csv").run()
     assert not at.exception
     assert len(at.dataframe) == 1
+    voorbeeld = at.dataframe[0].value
+    assert voorbeeld["leraar"].tolist() == ["Jan"]  # de leraar staat in het voorbeeld, niet leeg
     assert len(service.laad(pad)[0].lessen) == 0  # nog niets opgeslagen
     at = next(b for b in at.button if b.label == "Lessen toevoegen").click().run()
     assert not at.exception

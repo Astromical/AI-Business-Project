@@ -272,15 +272,6 @@ def maak_eerste_roostermaker(pad: str | Path, naam: str, wachtwoord: str) -> Non
         con.close()
 
 
-@dataclass(frozen=True)
-class NieuwAccount:
-    """Een net aangemaakt leraaraccount; het wachtwoord bestaat alleen hier, niet in de database."""
-
-    gebruikersnaam: str
-    leraar: str
-    wachtwoord: str
-
-
 def _leraren_zonder_account(con: sqlite3.Connection) -> list[dict]:
     """De leraren (id, naam) waaraan nog geen account gekoppeld is."""
     gekoppeld = {g.leraar_id for g in db.lees_gebruikers(con)}
@@ -305,19 +296,20 @@ def _vrije_gebruikersnaam(basis: str, bezet: set[str]) -> str:
     return naam
 
 
-def maak_leraaraccounts(pad: str | Path) -> list[NieuwAccount]:
-    """Maak een account voor elke leraar zonder account; bestaande accounts blijven ongemoeid."""
+def maak_leraaraccounts(pad: str | Path) -> list[str]:
+    """Maak een account met LERAAR_WACHTWOORD voor elke leraar zonder account; geef de namen.
+
+    Bestaande accounts blijven ongemoeid.
+    """
     con = open_database(pad)
     try:
         bezet = {g.naam for g in db.lees_gebruikers(con)}
-        nieuw, accounts = [], []
-        for leraar in _leraren_zonder_account(con):
-            naam = _vrije_gebruikersnaam(_schone_naam(leraar["id"]), bezet)
-            wachtwoord = auth.tijdelijk_wachtwoord()
-            nieuw.append((Gebruiker(naam, "leraar", leraar["id"]), auth.hash_wachtwoord(wachtwoord)))
-            accounts.append(NieuwAccount(naam, leraar["naam"], wachtwoord))
-        db.voeg_gebruikers_toe(con, nieuw)
-        return accounts
+        nieuw = [
+            Gebruiker(_vrije_gebruikersnaam(_schone_naam(leraar["id"]), bezet), "leraar", leraar["id"])
+            for leraar in _leraren_zonder_account(con)
+        ]
+        db.voeg_gebruikers_toe(con, [(g, auth.hash_wachtwoord(auth.LERAAR_WACHTWOORD)) for g in nieuw])
+        return [g.naam for g in nieuw]
     finally:
         con.close()
 
