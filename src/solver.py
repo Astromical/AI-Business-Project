@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from functools import partial
 from typing import Callable
 
@@ -101,8 +102,21 @@ def _los_op(model: cp_model.CpModel, tijdslimiet_s: float) -> tuple[cp_model.CpS
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = tijdslimiet_s
     solver.parameters.num_workers = 8
+    _lichte_presolve(solver)
     code = solver.Solve(model)
     return solver, STATUS_VERTALING.get(code, "geen_oplossing_binnen_tijd")
+
+
+def _lichte_presolve(solver: cp_model.CpSolver) -> None:
+    """Beperk de voorbereiding (presolve) van CP-SAT.
+
+    Op de grote variant ging de volledige presolve met alle tijd van fase 2 lopen,
+    zodat er nooit gezocht werd. Licht: fase 1 daar 8 s in plaats van 23 s, en fase 2
+    vindt binnen 30 s weer betere roosters.
+    """
+    solver.parameters.max_presolve_iterations = 1
+    solver.parameters.cp_model_probing_level = 0
+    solver.parameters.symmetry_level = 0
 
 
 def _toewijzingen(data: ProbleemData, oplossing: Oplossing) -> tuple[Toewijzing, ...]:
@@ -145,24 +159,72 @@ def _verbeter(
     tijdslimiet_s: float,
     tijd_fase_1: float,
 ) -> Resultaat:
-    """Fase 2: minimaliseer de strafpunten, vertrekkend van het rooster uit fase 1."""
+    """Fase 2: minimaliseer de strafpunten, vertrekkend van het rooster uit fase 1.
+
+    Het startrooster gaat als volledige hint mee (ook de hulpvariabelen van de zachte
+    regels), zodat CP-SAT het meteen als oplossing heeft en alleen nog moet verbeteren.
+    """
     gewichten, zware_vakken = instellingen.gewichten, instellingen.zware_vakken
+    waarden, straf, tijd_doorrekenen = _vast_rooster(
+        data, uitgeschakeld, gewichten, start, zware_vakken
+    )
     model, x, straffen = bouw_model(data, uitgeschakeld, gewichten, zware_vakken)
-    for sleutel, var in x.items():
-        model.AddHint(var, start[sleutel])
+    _zet_hint(model, waarden)
     solver, status = _los_op(model, tijdslimiet_s)
-    tijd = tijd_fase_1 + solver.WallTime()
+    tijd = tijd_fase_1 + tijd_doorrekenen + solver.WallTime()
     if status in ("optimaal", "geldig"):
         oplossing = {sleutel: solver.Value(var) for sleutel, var in x.items()}
         straf = {regel: gewichten[regel] * solver.Value(som) for regel, som in straffen.items()}
         return Resultaat(
             status, _toewijzingen(data, oplossing), tijd, sum(straf.values()), straf, tijd_fase_1
         )
-    # Fase 2 kwam niet tot een rooster: houd het rooster uit fase 1 en reken de straf uit.
-    straf = waardeer(data, uitgeschakeld, gewichten, start, zware_vakken)
+    # Fase 2 kwam niet tot een rooster: houd het startrooster met zijn eigen straf.
     return Resultaat(
         "geldig", _toewijzingen(data, start), tijd, sum(straf.values()), straf, tijd_fase_1
     )
+
+
+def verbeter_verder(
+    data: ProbleemData,
+    toewijzingen: tuple[Toewijzing, ...],
+    instellingen: Instellingen | None = None,
+    uitgeschakeld: frozenset[str] = frozenset(),
+) -> Resultaat:
+    """Reken verder vanaf een bestaand geldig rooster; het resultaat is nooit slechter.
+
+    Het bestaande rooster is de veilige versie: de solver vertrekt ervan en krijgt de
+    volledige tijdslimiet. Vindt hij niets beters, dan blijft het rooster ongewijzigd.
+    """
+    instellingen = instellingen or Instellingen()
+    gewichten, zware_vakken = instellingen.gewichten, instellingen.zware_vakken
+    start = _als_oplossing(data, toewijzingen, uitgeschakeld)
+    straf = waardeer(data, uitgeschakeld, gewichten, start, zware_vakken)
+    veilig = Resultaat("geldig", tuple(toewijzingen), 0.0, sum(straf.values()), straf)
+    if veilig.strafscore == 0:  # niets meer te verbeteren
+        return replace(veilig, status="optimaal")
+    limiet = max(instellingen.tijdslimiet_s, MINIMUM_FASE_2_S)
+    nieuw = _verbeter(data, uitgeschakeld, instellingen, start, limiet, 0.0)
+    if nieuw.strafscore > veilig.strafscore:  # vangnet: nooit een slechter rooster teruggeven
+        return replace(veilig, oplostijd_s=nieuw.oplostijd_s)
+    return nieuw
+
+
+def _als_oplossing(
+    data: ProbleemData, toewijzingen: tuple[Toewijzing, ...], uitgeschakeld: frozenset[str]
+) -> Oplossing:
+    """Zet toewijzingen om in een waarde per x-variabele; fout als het rooster niet past."""
+    sleutels = maak_variabelen(cp_model.CpModel(), data, uitgeschakeld).keys()
+    index = {(uur.les_id, uur.volgnummer): l for l, uur in enumerate(data.lesuren)}
+    oplossing = dict.fromkeys(sleutels, 0)
+    for t in toewijzingen:
+        l = index.get((t.lesuur.les_id, t.lesuur.volgnummer), -1)
+        sleutel = (l, t.tijdslot_id, t.lokaal_id)
+        if sleutel not in oplossing:
+            raise ValueError("Het rooster past niet bij de huidige gegevens.")
+        oplossing[sleutel] = 1
+    if sum(oplossing.values()) != len(data.lesuren):
+        raise ValueError("Het rooster plant niet elk lesuur precies één keer in.")
+    return oplossing
 
 
 def waardeer(
@@ -173,10 +235,38 @@ def waardeer(
     zware_vakken: tuple[str, ...] = (),
 ) -> dict[str, int]:
     """De strafpunten per zachte regel van een vast rooster (alle x vastgezet)."""
+    return _vast_rooster(data, uitgeschakeld, gewichten, oplossing, zware_vakken)[1]
+
+
+def _vast_rooster(
+    data: ProbleemData,
+    uitgeschakeld: frozenset[str],
+    gewichten: dict[str, int],
+    oplossing: Oplossing,
+    zware_vakken: tuple[str, ...],
+) -> tuple[list[int], dict[str, int], float]:
+    """Reken een vast rooster door: waarde van elke modelvariabele, straf per regel en tijd.
+
+    Omdat bouw_model altijd dezelfde variabelen in dezelfde volgorde maakt, passen de
+    waarden als volledige hint op een nieuw model met dezelfde gewichten.
+    """
     model, x, straffen = bouw_model(data, uitgeschakeld, gewichten, zware_vakken)
     for sleutel, var in x.items():
         model.Add(var == oplossing[sleutel])
-    solver, status = _los_op(model, 30)
-    if status not in ("optimaal", "geldig"):
-        raise RuntimeError("Het rooster uit fase 1 past niet in het model van fase 2.")
-    return {regel: gewichten[regel] * solver.Value(som) for regel, som in straffen.items()}
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = 30
+    solver.parameters.num_workers = 8
+    _lichte_presolve(solver)
+    if solver.Solve(model) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        raise RuntimeError("Het startrooster past niet in het model van fase 2.")
+    straf = {regel: gewichten[regel] * solver.Value(som) for regel, som in straffen.items()}
+    return list(solver.ResponseProto().solution), straf, solver.WallTime()
+
+
+def _zet_hint(model: cp_model.CpModel, waarden: list[int]) -> None:
+    """Geef elke variabele van het model een startwaarde (een volledige hint)."""
+    proto = model.Proto()
+    if len(waarden) != len(proto.variables):
+        raise RuntimeError("De hint past niet op het model.")
+    proto.solution_hint.vars.extend(range(len(waarden)))
+    proto.solution_hint.values.extend(waarden)
