@@ -80,3 +80,18 @@ def test_rooster_overleeft_herstarten_van_de_app(tmp_path):
     assert not nieuw.exception
     assert len(nieuw.get("html")) == 3
     assert {m.label: m.value for m in nieuw.metric}["Schendingen"] == "0"
+    assert not nieuw.warning
+
+
+def test_bewaard_rooster_na_wijziging_geeft_waarschuwing(tmp_path, voorbeeld):
+    con, data, toewijzingen = voorbeeld
+    bewaar_rooster(con, toewijzingen)
+    with con:  # na het opslaan krijgt 1A een uur wiskunde minder
+        con.execute("UPDATE les SET aantal_per_week = 3 WHERE id = '1A-WIS'")
+    pad = str(tmp_path / "t.db")
+    pagina = str(ROOT / "paginas" / "2_Rooster.py")
+    at = log_in_op_pagina(AppTest.from_file(pagina, default_timeout=90), pad)
+    at.run()
+    assert not at.exception
+    assert {m.label: m.value for m in at.metric}["Schendingen"] != "0"
+    assert any("past niet meer" in w.value for w in at.warning)

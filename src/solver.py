@@ -169,7 +169,8 @@ def _verbeter(
         data, uitgeschakeld, gewichten, start, zware_vakken
     )
     model, x, straffen = bouw_model(data, uitgeschakeld, gewichten, zware_vakken)
-    _zet_hint(model, waarden)
+    if waarden is not None:  # niet doorgerekend: fase 2 zoekt dan zonder hint
+        _zet_hint(model, waarden)
     solver, status = _los_op(model, tijdslimiet_s)
     tijd = tijd_fase_1 + tijd_doorrekenen + solver.WallTime()
     if status in ("optimaal", "geldig"):
@@ -178,9 +179,11 @@ def _verbeter(
         return Resultaat(
             status, _toewijzingen(data, oplossing), tijd, sum(straf.values()), straf, tijd_fase_1
         )
-    # Fase 2 kwam niet tot een rooster: houd het startrooster met zijn eigen straf.
+    # Fase 2 kwam niet tot een rooster: houd het startrooster met zijn eigen straf
+    # (None als die niet uit te rekenen was; het rooster zelf blijft geldig).
+    strafscore = sum(straf.values()) if straf is not None else None
     return Resultaat(
-        "geldig", _toewijzingen(data, start), tijd, sum(straf.values()), straf, tijd_fase_1
+        "geldig", _toewijzingen(data, start), tijd, strafscore, straf or {}, tijd_fase_1
     )
 
 
@@ -199,14 +202,24 @@ def verbeter_verder(
     gewichten, zware_vakken = instellingen.gewichten, instellingen.zware_vakken
     start = _als_oplossing(data, toewijzingen, uitgeschakeld)
     straf = waardeer(data, uitgeschakeld, gewichten, start, zware_vakken)
-    veilig = Resultaat("geldig", tuple(toewijzingen), 0.0, sum(straf.values()), straf)
+    if straf is None:  # straf van het rooster onbekend: niets om mee te vergelijken
+        veilig = Resultaat("geldig", tuple(toewijzingen), 0.0, None, {})
+    else:
+        veilig = Resultaat("geldig", tuple(toewijzingen), 0.0, sum(straf.values()), straf)
     if veilig.strafscore == 0:  # niets meer te verbeteren
         return replace(veilig, status="optimaal")
     limiet = max(instellingen.tijdslimiet_s, MINIMUM_FASE_2_S)
     nieuw = _verbeter(data, uitgeschakeld, instellingen, start, limiet, 0.0)
-    if nieuw.strafscore > veilig.strafscore:  # vangnet: nooit een slechter rooster teruggeven
+    if _slechter(nieuw.strafscore, veilig.strafscore):  # vangnet: nooit slechter teruggeven
         return replace(veilig, oplostijd_s=nieuw.oplostijd_s)
     return nieuw
+
+
+def _slechter(nieuw: int | None, veilig: int | None) -> bool:
+    """Is de nieuwe strafscore slechter dan de veilige? Onbekend (None) telt als slechter."""
+    if veilig is None:
+        return False
+    return nieuw is None or nieuw > veilig
 
 
 def _als_oplossing(
@@ -227,14 +240,20 @@ def _als_oplossing(
     return oplossing
 
 
+WAARDEER_LIMIET_S = 30.0  # een volledig vastgezet rooster is normaal in milliseconden doorgerekend
+
+
 def waardeer(
     data: ProbleemData,
     uitgeschakeld: frozenset[str],
     gewichten: dict[str, int],
     oplossing: Oplossing,
     zware_vakken: tuple[str, ...] = (),
-) -> dict[str, int]:
-    """De strafpunten per zachte regel van een vast rooster (alle x vastgezet)."""
+) -> dict[str, int] | None:
+    """De strafpunten per zachte regel van een vast rooster (alle x vastgezet).
+
+    Geeft None als de strafpunten niet uit te rekenen zijn; het rooster blijft dan bruikbaar.
+    """
     return _vast_rooster(data, uitgeschakeld, gewichten, oplossing, zware_vakken)[1]
 
 
@@ -244,21 +263,22 @@ def _vast_rooster(
     gewichten: dict[str, int],
     oplossing: Oplossing,
     zware_vakken: tuple[str, ...],
-) -> tuple[list[int], dict[str, int], float]:
+) -> tuple[list[int] | None, dict[str, int] | None, float]:
     """Reken een vast rooster door: waarde van elke modelvariabele, straf per regel en tijd.
 
     Omdat bouw_model altijd dezelfde variabelen in dezelfde volgorde maakt, passen de
-    waarden als volledige hint op een nieuw model met dezelfde gewichten.
+    waarden als volledige hint op een nieuw model met dezelfde gewichten. Lukt het
+    doorrekenen niet binnen WAARDEER_LIMIET_S, dan zijn waarden en straf None.
     """
     model, x, straffen = bouw_model(data, uitgeschakeld, gewichten, zware_vakken)
     for sleutel, var in x.items():
         model.Add(var == oplossing[sleutel])
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = 30
+    solver.parameters.max_time_in_seconds = WAARDEER_LIMIET_S
     solver.parameters.num_workers = 8
     _lichte_presolve(solver)
     if solver.Solve(model) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        raise RuntimeError("Het startrooster past niet in het model van fase 2.")
+        return None, None, solver.WallTime()
     straf = {regel: gewichten[regel] * solver.Value(som) for regel, som in straffen.items()}
     return list(solver.ResponseProto().solution), straf, solver.WallTime()
 

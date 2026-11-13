@@ -3,9 +3,9 @@ services:
     build: .
     image: schoolrooster-solver
     ports:
-      - "8501:8501"
+      - "${PORT:-8501}:8501"
     volumes:
-      - rooster-data:/srv/data
+      - rooster-data:/srv/data  # data/rooster.db blijft bewaard bij herstarten
     restart: unless-stopped
 
 volumes:

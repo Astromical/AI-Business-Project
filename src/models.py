@@ -136,7 +136,7 @@ class Resultaat:
     status: Status
     toewijzingen: tuple[Toewijzing, ...]
     oplostijd_s: float  # totale tijd: zoeken plus verbeteren
-    strafscore: int = 0
+    strafscore: int | None = 0  # None: niet uit te rekenen (het rooster zelf is wel geldig)
     straf_per_regel: dict[str, int] = field(default_factory=dict)
     tijd_zoeken_s: float = 0.0  # tijd tot het eerste geldige rooster (fase 1)
 
