@@ -10,7 +10,8 @@ DAGEN: tuple[str, ...] = ("maandag", "dinsdag", "woensdag", "donderdag", "vrijda
 
 LokaalType = Literal["regulier", "lab", "gym"]
 Ernst = Literal["fout", "waarschuwing"]
-Status = Literal["optimaal", "geldig", "onoplosbaar", "geen_oplossing_binnen_tijd"]
+# 'ongeldig' komt alleen voor bij een bewaard rooster dat niet meer bij de gegevens past.
+Status = Literal["optimaal", "geldig", "ongeldig", "onoplosbaar", "geen_oplossing_binnen_tijd"]
 Rol = Literal["roostermaker", "leraar"]
 
 ROLLEN: tuple[Rol, ...] = ("roostermaker", "leraar")

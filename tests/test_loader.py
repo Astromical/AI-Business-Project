@@ -95,3 +95,14 @@ def test_melding_geen_lessen(klein_probleem):
 def test_leraar_zonder_lessen_geeft_geen_melding(klein_probleem):
     leraren = klein_probleem.leraren + (Leraar("X", "Xavier", 2),)
     assert valideer(replace(klein_probleem, leraren=leraren)) == []
+
+
+def test_melding_leraar_maximum_en_onbeschikbaarheid_samen(klein_probleem):
+    # Jan: 4 lesuren, maximum 2 per dag, op maandag alleen uur 3 vrij.
+    # Apart passen beide grenzen (4 <= 2 x 2 dagen, 4 <= 4 vrije tijdslots),
+    # maar samen kan Jan maar 1 + 2 = 3 uur geven.
+    jan = replace(klein_probleem.leraren[0], max_uren_per_dag=2, onbeschikbaar=frozenset({1, 2}))
+    data = replace(klein_probleem, leraren=(jan, klein_probleem.leraren[1]))
+    teksten = _teksten(valideer(data))
+    assert any("Leraar Jan" in t and "samen maar 3 uur" in t for t in teksten)
+    assert len([t for t in teksten if "Leraar Jan" in t]) == 1

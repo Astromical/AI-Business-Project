@@ -183,9 +183,14 @@ def bewaar(pad: str | Path, toewijzingen: tuple[Toewijzing, ...]) -> None:
 
 
 def bewaard_rooster(
-    pad: str | Path, data: ProbleemData, zware_vakken: tuple[str, ...] = ()
+    pad: str | Path, data: ProbleemData, instellingen: Instellingen | None = None
 ) -> Berekening | None:
-    """Het bewaarde rooster met controle, of None als er geen is."""
+    """Het bewaarde rooster met controle en strafscore, of None als er geen is.
+
+    De status is 'geldig' zonder schendingen en 'ongeldig' als het rooster niet meer
+    bij de gegevens past. De strafscore volgt de gewichten uit de instellingen.
+    """
+    instellingen = instellingen or Instellingen()
     con = open_database(pad)
     try:
         toewijzingen = laad_rooster(con)
@@ -194,11 +199,13 @@ def bewaard_rooster(
     if not toewijzingen:
         return None
     schendingen = tuple(controleer(data, toewijzingen))
-    tussenuren = sum(tel_tussenuren(data, toewijzingen).values())
+    zware_vakken = instellingen.zware_vakken
+    straf = tel_straf(data, toewijzingen, instellingen.gewichten, zware_vakken)
+    status = "ongeldig" if schendingen else "geldig"
     return Berekening(
-        Resultaat("geldig", toewijzingen, 0.0),
+        Resultaat(status, toewijzingen, 0.0, sum(straf.values()), straf),
         schendingen,
-        tussenuren,
+        sum(tel_tussenuren(data, toewijzingen).values()),
         True,
         data=data,
         tellingen=tel_per_regel(data, toewijzingen, zware_vakken),

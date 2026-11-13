@@ -94,4 +94,5 @@ def test_bewaard_rooster_na_wijziging_geeft_waarschuwing(tmp_path, voorbeeld):
     at.run()
     assert not at.exception
     assert {m.label: m.value for m in at.metric}["Schendingen"] != "0"
+    assert {m.label: m.value for m in at.metric}["Status"] == "ongeldig"
     assert any("past niet meer" in w.value for w in at.warning)
