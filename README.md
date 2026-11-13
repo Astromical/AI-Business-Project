@@ -106,13 +106,19 @@ Zo is er altijd een werkbaar rooster zodra fase 1 er één vindt; fase 2 kan het
 
 Fase 2 krijgt het startrooster als volledige hint mee, ook de hulpvariabelen van de zachte regels, zodat CP-SAT meteen een oplossing heeft en alleen nog moet verbeteren. De solver doet een lichte presolve (voorbereiding van het model): met de volledige presolve ging op de grote variant alle tijd van fase 2 naar de voorbereiding, en werd er nooit gezocht.
 
+Het model kiest alleen tijdslots, geen lokalen. Lokalen van hetzelfde type zijn uitwisselbaar, dus het model eist per tijdslot en per lokaaltype niet meer lesuren dan er lokalen zijn (H2 en H5). Na het oplossen krijgt elk lesuur een lokaal van zijn type; dat lukt altijd, en een klas houdt waar het kan hetzelfde lokaal. Dat maakt het model ongeveer elf keer kleiner en de solver veel sneller. Symmetrie breken (de lesuren van één les in weekvolgorde leggen) is ook geprobeerd, maar maakte de solver op de grote variant trager; het staat daarom uit (`symmetrie_breken` in `config.toml`).
+
+In `config.toml` staan ook `random_seed` (vaste startwaarde, standaard 0) en `num_workers` (aantal zoekdraden; 0 is zoveel als de computer kernen heeft). Met meerdere zoekdraden hangt de uitkomst toch nog wat af van de timing; met `num_workers = 1` is ze herhaalbaar, maar trager.
+
+Tijdens het rekenen toont de pagina **Rooster** wat de solver doet en, bij het verbeteren, de beste strafscore tot nu toe. Met **Stoppen en beste rooster houden** stopt het rekenen meteen; je houdt het beste rooster tot dat moment.
+
 ## Verder verbeteren (veilige versie)
 
 Is het rooster nog niet `optimaal`, dan staat op de pagina **Rooster** de knop **Verder verbeteren**. Die rekent verder vanaf het rooster dat je ziet (ook een rooster dat in de database bewaard is), met de verbetertijd en de gewichten uit de zijbalk. Dat rooster is de veilige versie: de solver vertrekt ervan en geeft nooit een slechter rooster terug. Vindt hij niets beters, dan blijft het rooster staan en meldt de app dat. Zo kun je op een moeilijke dataset meerdere keren 30 seconden bijrekenen, zonder het werkbare rooster kwijt te raken. Sla het rooster op in de database om de veilige versie ook na het afsluiten te bewaren.
 
 ## Grote variant
 
-`--variant groot` (in de app: **Voorbeelddata** › **Grote school**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten met alle zachte regels op hun standaardgewicht: zoeken naar een geldig rooster duurt ongeveer 8 seconden; daarna verbetert de solver 30 seconden, dus in totaal ongeveer 40 seconden. Het resultaat is een werkbaar rooster met status `geldig` en nog strafpunten (in één meting 2202; het verschilt per run). Met **Verder verbeteren** zakte dat in dezelfde meting naar 1441 en daarna naar 1307, telkens na ongeveer 30 seconden. Met meer verbetertijd in de zijbalk worden dat er minder; in een eerdere meting met alleen Z1 en 90 seconden was het rooster na ongeveer 54 seconden optimaal (0 tussenuren). Handig om te laten zien wat de verbetertijd doet.
+`--variant groot` (in de app: **Voorbeelddata** › **Grote school**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten met alle zachte regels op hun standaardgewicht (13 november 2026, drie runs): zoeken naar een geldig rooster duurt ongeveer 1,1 seconden; daarna verbetert de solver 30 seconden. Het resultaat is een werkbaar rooster met status `geldig` en nog strafpunten (558 tot 588; het verschilt per run). Vóór het aparte toewijzen van lokalen was dat ongeveer 10,5 seconden zoeken en een strafscore rond 2400. Met alleen Z1 is het rooster nu in ongeveer 5 seconden optimaal (0 tussenuren). Met **Verder verbeteren** of meer verbetertijd in de zijbalk worden de strafpunten minder. Handig om te laten zien wat de verbetertijd doet.
 
 ## Lessen importeren
 
@@ -139,5 +145,5 @@ De volledige testsuite duurt ongeveer vier à vijf minuten, omdat een deel van d
 - Er is geen concept of publicatie: elk rooster dat wordt opgeslagen is meteen zichtbaar voor leraren.
 - Ben je het wachtwoord van de enige roostermaker kwijt, dan is er geen herstelfunctie in de app.
 - De lijst zware vakken (Z4) staat alleen in `config.toml`; de app toont ze, maar je kunt ze daar niet wijzigen.
-- De uitleg bij een onoplosbaar rooster kan versoepeling van H5, H6 en H7 per leraar of lokaaltype aanwijzen; een oorzaak in H1 tot en met H4 (te veel lessen tegelijk) krijgt alleen een algemene tekst. Bij grote datasets kan die analyse enkele tientallen seconden duren.
+- De uitleg bij een onoplosbaar rooster kan versoepeling van H5, H6 en H7 per leraar of lokaaltype aanwijzen; een oorzaak in H1 tot en met H4 (te veel lessen tegelijk) krijgt alleen een algemene tekst. De analyse is één optimalisatie (zo weinig mogelijk regels versoepelen) en duurt in totaal hoogstens 15 seconden; lukt het niet binnen die tijd, dan zegt de uitleg dat.
 - De gegevens in `src/seed.py` zijn verzonnen voorbeelddata.

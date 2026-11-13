@@ -820,6 +820,24 @@ Op verzoek van het team, op branch `feature/conversie`.
 
 **Open punten:** één gedeeld wachtwoord betekent dat wie de code van een collega kent, als die collega kan inloggen. Alleen voor het prototype.
 
+### Reviewpunten B: solver en prestaties (13 november 2026)
+
+Op verzoek van het team (reviewpunten 6 tot en met 11).
+
+- **Lokalen apart (8):** het model heeft nog alleen `x[lesuur, tijdslot]` (grote variant: 512 × 40 in plaats van 512 × 40 × 11 variabelen). H2 en H5 worden samen "per tijdslot niet meer lesuren dan lokalen, en per type niet meer dan lokalen van dat type". Na het oplossen wijst `src/lokalen.py` de lokalen toe; dat lukt altijd (eerst de lesuren die hun eigen type nodig hebben, dan de rest), en een klas houdt waar het kan haar lokaal.
+- **Symmetrie breken (7):** gebouwd (volgnummer n vroeger in de week dan n + 1), maar standaard **uit** (`symmetrie_breken = false` in `config.toml`): op de grote variant was de solver ermee trager. Vijf runs elk: zoeken 1,6 s met tegen 1,2 s zonder, strafscore na 30 s gemiddeld 753 met tegen 614 zonder. Waarschijnlijk omdat fase 2 vooral lesuren van plaats wisselt, en de volgorde precies die wissels blokkeert. Een bestaand rooster krijgt bij Verder verbeteren de volgnummers opnieuw in weekvolgorde (onschadelijk, want de lesuren zijn uitwisselbaar), zodat het ook met de optie aan past.
+- **Vaste seed (6) en aantal werkers (10):** `random_seed` (standaard 0) en `num_workers` (standaard 0 = aantal kernen) in `config.toml` en `Instellingen`. Met meerdere zoekdraden blijft de uitkomst wat afhangen van de timing; met `num_workers = 1` is ze herhaalbaar (getest).
+- **Uitleg (9):** niet meer één solve per kandidaat, maar één optimalisatie met een schakelaar per versoepelbare regel die zo weinig mogelijk regels uitzet; die set is ook minimaal. `SufficientAssumptionsForInfeasibility` is bewust niet gebruikt: dat geeft regels die samen botsen, terwijl de uitleg zegt "zonder X lukt het wel". De tijdslots die helpen zoekt ook één model. Alles samen blijft binnen één budget (in de app hoogstens 15 s); lukt het niet in die tijd, dan zegt de uitleg dat in plaats van "geen oorzaak".
+- **Voortgang en stoppen (11):** `Voortgang` in `src/solver.py` krijgt elke betere oplossing door (`CpSolverSolutionCallback`) en kan de solver stoppen. De pagina Rooster rekent in een aparte draad, toont fase, tijd en beste strafscore, en heeft de knop **Stoppen en beste rooster houden**.
+
+**Metingen** (grote variant, alle zachte regels op standaardgewicht, 30 s verbeteren): vóór de wijziging (twee runs) zoeken 10,3 en 10,7 s, strafscore 2464 en 2364; erna (drie runs, standaardinstellingen) zoeken 1,1 s, strafscore 560, 588 en 558. Met alleen Z1 is de grote variant nu in ongeveer 5 s optimaal. Uitleg op een onoplosbare grote school (drukste leraar één uur te weinig beschikbaar): eerst 17 s met een foute uitleg ("ook zonder versoepeling geen rooster", omdat de tijdslimiet afliep), nu 4,8 s met de juiste leraar. De stopknop is in de browser geprobeerd op een aparte kopie met de grote variant: de strafscore liep zichtbaar terug (2725 na 6 s, 1594 na 10 s), en na Stoppen stond binnen 1 s een geldig rooster met de melding dat het gestopt is.
+
+**Bestanden:** `src/constraints.py`, `src/solver.py`, `src/lokalen.py` (nieuw), `src/uitleg.py`, `src/models.py`, `src/config.py`, `src/service.py`, `src/ui.py`, `paginas/2_Rooster.py`, `config.toml`, `README.md`, `tests/test_prestaties.py` (nieuw), `tests/test_twee_fases.py`, `tests/test_verder_rekenen.py`, `tests/test_zachte_regels.py` (de vervangers van `_los_op` nemen de extra argumenten door; de sleutels van `x` hebben geen lokaal meer).
+
+**Testresultaat:** volledige suite 294 geslaagd in 96 s (was 281 in ongeveer 6 minuten); nieuw: `tests/test_prestaties.py` (13 tests).
+
+**Open punten:** de stopknop heeft geen Streamlit-test (die kan niet klikken terwijl er gerekend wordt); de solverkant wel. Tijdens de uitleg werkt stoppen niet (die duurt hoogstens 15 s). Een lopende berekening rekent door als je naar een andere pagina gaat; bij terugkomen zie je de voortgang weer.
+
 ## Geblokkeerd
 
 Niets.

@@ -23,7 +23,7 @@ def test_alle_gewichten_nul_alleen_fase_1(klein_probleem, monkeypatch):
     aanroepen = []
     echte_los_op = solver_module._los_op
     monkeypatch.setattr(
-        solver_module, "_los_op", lambda m, t: aanroepen.append(t) or echte_los_op(m, t)
+        solver_module, "_los_op", lambda m, t, *a: aanroepen.append(t) or echte_los_op(m, t, *a)
     )
     resultaat = solve(klein_probleem, Instellingen(10, dict(GEEN_ZACHTE_REGELS)))
     assert len(aanroepen) == 1

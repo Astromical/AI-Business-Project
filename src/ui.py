@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from dataclasses import replace
+from typing import Callable
 
 import streamlit as st
 from streamlit.errors import StreamlitPageNotFoundError
@@ -321,3 +324,58 @@ def zijbalk_met_regels() -> tuple[str, Instellingen]:
     """Zoals zijbalk, met de regels en de rekentijd in het blok Geavanceerd."""
     pad, instellingen = _zijbalk(met_regels=True)
     return pad, instellingen or laad_instellingen()
+
+
+REKENEN = "rekenen"  # sleutel in session_state voor een lopende berekening
+
+
+def start_rekenen(taak: Callable[[service.Voortgang], service.Berekening]) -> None:
+    """Start een berekening in een aparte draad, zodat de pagina de voortgang kan tonen."""
+    voortgang, uitkomst = service.Voortgang(), {}
+
+    def werk() -> None:
+        try:
+            uitkomst["berekening"] = taak(voortgang)
+        except Exception as fout:  # pragma: no cover - wordt in de pagina opnieuw opgegooid
+            uitkomst["fout"] = fout
+
+    draad = threading.Thread(target=werk, daemon=True)
+    draad.start()
+    st.session_state[REKENEN] = (draad, voortgang, uitkomst, time.monotonic())
+
+
+def _voortgangstekst(voortgang: service.Voortgang, seconden: float) -> str:
+    """Wat de solver nu doet, voor de gebruiker."""
+    if voortgang.gestopt:
+        return f"Stoppen... ({seconden:.0f} s)"
+    if voortgang.fase == "verbeteren":
+        straf = "-" if voortgang.beste_straf is None else voortgang.beste_straf
+        return f"Verbeteren: beste strafscore tot nu toe {straf} ({seconden:.0f} s)"
+    if voortgang.fase == "uitleg":
+        return f"Geen rooster mogelijk; zoeken naar de oorzaak... ({seconden:.0f} s)"
+    return f"Zoeken naar een geldig rooster... ({seconden:.0f} s)"
+
+
+def volg_rekenen() -> None:
+    """Toon de voortgang van een lopende berekening tot ze klaar is, met een stopknop.
+
+    Stoppen houdt het beste rooster tot dan toe. Daarna komt de berekening in
+    session_state["berekening"] en wordt de pagina opnieuw getekend.
+    """
+    lopend = st.session_state.get(REKENEN)
+    if lopend is None:
+        return
+    draad, voortgang, uitkomst, start = lopend
+    if st.button("Stoppen en beste rooster houden", disabled=voortgang.gestopt):
+        voortgang.stop()
+    vak = st.empty()
+    while draad.is_alive():
+        if voortgang.gestopt:
+            voortgang.stop()  # opnieuw: de solver kan net na de vorige vraag begonnen zijn
+        vak.info(_voortgangstekst(voortgang, time.monotonic() - start))
+        draad.join(0.5)
+    st.session_state.pop(REKENEN, None)
+    if "fout" in uitkomst:
+        raise uitkomst["fout"]
+    st.session_state["berekening"] = uitkomst["berekening"]
+    st.rerun()
