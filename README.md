@@ -24,13 +24,11 @@ De app opent in de browser. Kies in de zijbalk **Voorbeelddata laden** (of vul z
 
 ### Met Docker
 
-Vereist: Docker met Docker Compose. Python hoeft dan niet lokaal geïnstalleerd te zijn.
-
 ```bash
 docker compose up -d --build
 ```
 
-De app draait daarna op poort 8501 (`http://<server>:8501`). De database staat in het volume `rooster-data` en blijft bewaard bij herstarten of een nieuwe build. Stoppen met `docker compose down`; `docker compose down -v` wist ook de database. De terminalcommando's hieronder werken ook in de container, bijvoorbeeld `docker compose exec app python -m src.cli seed`.
+De app draait dan op poort 8501 (`http://<server>:8501`); een andere poort kies je met `PORT=80 docker compose up -d`. De database staat in het volume `rooster-data` en blijft bewaard bij herstarten. Na een codewijziging opnieuw `docker compose up -d --build`.
 
 Zonder browser kan het ook in de terminal:
 

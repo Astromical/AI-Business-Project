@@ -1,5 +1,8 @@
 .git
 .gitignore
+.dockerignore
+Dockerfile
+docker-compose.yml
 .venv/
 venv/
 __pycache__/
@@ -7,5 +10,3 @@ __pycache__/
 .pytest_cache/
 .claude/
 data/rooster.db
-docker-compose.yml
-Dockerfile
