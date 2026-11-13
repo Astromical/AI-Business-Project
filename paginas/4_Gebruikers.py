@@ -44,6 +44,40 @@ st.dataframe(
     hide_index=True,
 )
 
+def toon_nieuwe_accounts(nieuwe: list[service.NieuwAccount]) -> None:
+    """Toon de net aangemaakte accounts eenmalig, met een download."""
+    st.success(f"{len(nieuwe)} accounts aangemaakt.")
+    st.warning("Bewaar of download deze lijst nu: de wachtwoorden worden maar één keer getoond.")
+    tabel = pd.DataFrame(
+        [{"Leraar": a.leraar, "Gebruikersnaam": a.gebruikersnaam, "Wachtwoord": a.wachtwoord} for a in nieuwe]
+    )
+    st.dataframe(tabel, hide_index=True)
+    st.download_button(
+        "Download als CSV", tabel.to_csv(index=False), file_name="leraaraccounts.csv", mime="text/csv"
+    )
+    if st.button("Klaar, lijst verbergen"):
+        st.session_state.pop("nieuwe_accounts", None)
+        st.rerun()
+
+
+st.subheader("Accounts voor leraren")
+if "nieuwe_accounts" in st.session_state:
+    toon_nieuwe_accounts(st.session_state["nieuwe_accounts"])
+elif (zonder := service.leraren_zonder_account(pad)) == 0:
+    st.caption("Elke leraar heeft al een account.")
+else:
+    st.write(
+        f"{zonder} leraren hebben nog geen account. Met één klik krijgt elk van hen een account met "
+        "de leraarcode als gebruikersnaam en een tijdelijk wachtwoord. Bestaande accounts blijven zoals ze zijn."
+    )
+    if st.button("Accounts maken voor alle leraren", type="primary"):
+        try:
+            st.session_state["nieuwe_accounts"] = service.maak_leraaraccounts(pad)
+        except OpslaanFout as fout:
+            st.error(f"Niet gelukt: {fout}")
+        else:
+            st.rerun()
+
 st.subheader("Nieuw account")
 with st.form("nieuw_account", clear_on_submit=True):
     naam = st.text_input("Gebruikersnaam")

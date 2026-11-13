@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import os
+import secrets
 from typing import Literal
 
 from src.models import Rol
@@ -29,6 +30,15 @@ def mag(rol: str, recht: Recht) -> bool:
 def _scrypt(wachtwoord: str, salt: bytes, n: int, r: int, p: int) -> bytes:
     """De scrypt-sleutel van een wachtwoord."""
     return hashlib.scrypt(wachtwoord.encode("utf-8"), salt=salt, n=n, r=r, p=p, dklen=32)
+
+
+# zonder l, i, o, 0 en 1, zodat een uitgedeeld wachtwoord makkelijk over te typen is
+_TEKENS = "abcdefghjkmnpqrstuvwxyz23456789"
+
+
+def tijdelijk_wachtwoord(lengte: int = 10) -> str:
+    """Een willekeurig wachtwoord om uit te delen."""
+    return "".join(secrets.choice(_TEKENS) for _ in range(max(lengte, MINIMALE_LENGTE)))
 
 
 def hash_wachtwoord(wachtwoord: str) -> str:

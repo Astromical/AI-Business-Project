@@ -272,6 +272,56 @@ def maak_eerste_roostermaker(pad: str | Path, naam: str, wachtwoord: str) -> Non
         con.close()
 
 
+@dataclass(frozen=True)
+class NieuwAccount:
+    """Een net aangemaakt leraaraccount; het wachtwoord bestaat alleen hier, niet in de database."""
+
+    gebruikersnaam: str
+    leraar: str
+    wachtwoord: str
+
+
+def _leraren_zonder_account(con: sqlite3.Connection) -> list[dict]:
+    """De leraren (id, naam) waaraan nog geen account gekoppeld is."""
+    gekoppeld = {g.leraar_id for g in db.lees_gebruikers(con)}
+    return [r for r in db.lees_tabel(con, "leraar") if r["id"] not in gekoppeld]
+
+
+def leraren_zonder_account(pad: str | Path) -> int:
+    """Hoeveel leraren nog geen account hebben."""
+    con = open_database(pad)
+    try:
+        return len(_leraren_zonder_account(con))
+    finally:
+        con.close()
+
+
+def _vrije_gebruikersnaam(basis: str, bezet: set[str]) -> str:
+    """basis, of basis-2, basis-3, ... als die naam al bestaat."""
+    naam, volgnummer = basis, 2
+    while naam in bezet:
+        naam, volgnummer = f"{basis}-{volgnummer}", volgnummer + 1
+    bezet.add(naam)
+    return naam
+
+
+def maak_leraaraccounts(pad: str | Path) -> list[NieuwAccount]:
+    """Maak een account voor elke leraar zonder account; bestaande accounts blijven ongemoeid."""
+    con = open_database(pad)
+    try:
+        bezet = {g.naam for g in db.lees_gebruikers(con)}
+        nieuw, accounts = [], []
+        for leraar in _leraren_zonder_account(con):
+            naam = _vrije_gebruikersnaam(_schone_naam(leraar["id"]), bezet)
+            wachtwoord = auth.tijdelijk_wachtwoord()
+            nieuw.append((Gebruiker(naam, "leraar", leraar["id"]), auth.hash_wachtwoord(wachtwoord)))
+            accounts.append(NieuwAccount(naam, leraar["naam"], wachtwoord))
+        db.voeg_gebruikers_toe(con, nieuw)
+        return accounts
+    finally:
+        con.close()
+
+
 def maak_gebruiker(
     pad: str | Path, naam: str, wachtwoord: str, rol: Rol, leraar_id: str | None = None
 ) -> None:

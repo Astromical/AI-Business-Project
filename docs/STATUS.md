@@ -767,6 +767,16 @@ Op verzoek van het team, op branch `feature/conversie`. Bij het laden toonde Str
 
 **Open punten:** geen.
 
+### Accounts voor alle leraren in één keer (13 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. Op de pagina Gebruikers maakt **Accounts maken voor alle leraren** een account voor elke leraar zonder account: rol leraar, gekoppeld aan die leraar, de leraarcode in kleine letters als gebruikersnaam (bij een bezette naam met volgnummer) en een tijdelijk wachtwoord van 10 tekens zonder verwarrende tekens. Alles in één transactie; bestaande accounts blijven ongemoeid. De wachtwoorden staan eenmalig in een lijst met CSV-download en verdwijnen na "Klaar" of uitloggen; de database bevat alleen de hashes.
+
+**Bestanden:** `src/auth.py` (`tijdelijk_wachtwoord`), `src/db.py` (`voeg_gebruikers_toe`), `src/service.py` (`maak_leraaraccounts`, `leraren_zonder_account`), `paginas/4_Gebruikers.py`, `README.md`, `tests/test_rollen.py`.
+
+**Testresultaat:** volledige suite 265 geslaagd; nieuw: `test_accounts_voor_alle_leraren`, `test_knop_maakt_accounts_en_toont_de_lijst_een_keer`.
+
+**Open punten:** een leraar kan het eigen wachtwoord niet wijzigen; een kwijtgeraakt wachtwoord zet de roostermaker opnieuw.
+
 ## Geblokkeerd
 
 Niets.

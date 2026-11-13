@@ -237,6 +237,18 @@ def voeg_gebruiker_toe(
         raise OpslaanFout(_vertaal(fout)) from fout
 
 
+def voeg_gebruikers_toe(con: sqlite3.Connection, nieuw: list[tuple[Gebruiker, str]]) -> None:
+    """Maak meerdere accounts aan in één transactie: allemaal of geen."""
+    try:
+        with con:
+            con.executemany(
+                "INSERT INTO gebruiker (naam, wachtwoord_hash, rol, leraar_id) VALUES (?, ?, ?, ?)",
+                [(g.naam, wachtwoord_hash, g.rol, g.leraar_id) for g, wachtwoord_hash in nieuw],
+            )
+    except sqlite3.IntegrityError as fout:
+        raise OpslaanFout(_vertaal(fout)) from fout
+
+
 def voeg_eerste_roostermaker_toe(con: sqlite3.Connection, naam: str, wachtwoord_hash: str) -> bool:
     """Maak in één opdracht de roostermaker aan, alleen als er nog geen enkel account is."""
     with con:

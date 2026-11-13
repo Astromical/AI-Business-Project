@@ -420,3 +420,38 @@ def test_inlogscherm_verschilt_van_aanmaken(pad):
     assert at.title[0].value == "Inloggen"
     assert len(at.text_input) == 2
     assert [b.label for b in at.button] == ["Inloggen"]
+
+
+# --- accounts voor alle leraren in een keer ---
+
+
+def test_accounts_voor_alle_leraren(pad):
+    service.vul_voorbeeld(pad, "voorbeeld")
+    leraren = {l.id for l in service.laad(pad)[0].leraren}
+    service.maak_gebruiker(pad, "pee", WACHTWOORD, "leraar", "PEE")  # heeft al een account
+    service.maak_gebruiker(pad, "mae", WACHTWOORD, "roostermaker")  # naam bezet, geen koppeling
+    assert service.leraren_zonder_account(pad) == len(leraren) - 1
+    nieuw = service.maak_leraaraccounts(pad)
+    assert len(nieuw) == len(leraren) - 1
+    assert "mae-2" in {a.gebruikersnaam for a in nieuw}  # bezette naam krijgt een volgnummer
+    for account in nieuw:
+        gebruiker = service.log_in(pad, account.gebruikersnaam, account.wachtwoord)
+        assert gebruiker.rol == "leraar" and gebruiker.leraar_id in leraren
+        assert len(account.wachtwoord) >= auth.MINIMALE_LENGTE
+    assert service.log_in(pad, "pee", WACHTWOORD) is not None  # bestaand account ongemoeid
+    assert service.leraren_zonder_account(pad) == 0
+    assert service.maak_leraaraccounts(pad) == []  # tweede keer: niets nieuws
+
+
+def test_knop_maakt_accounts_en_toont_de_lijst_een_keer(pad):
+    service.vul_voorbeeld(pad, "voorbeeld")
+    at = log_in_op_pagina(_pagina("4_Gebruikers.py"), pad, "roostermaker").run()
+    at = next(b for b in at.button if b.label == "Accounts maken voor alle leraren").click().run()
+    assert not at.exception
+    lijst = at.dataframe[-1].value
+    assert list(lijst.columns) == ["Leraar", "Gebruikersnaam", "Wachtwoord"] and len(lijst) == 10
+    eerste = lijst.iloc[0]
+    assert service.log_in(pad, eerste["Gebruikersnaam"], eerste["Wachtwoord"]) is not None
+    at = next(b for b in at.button if b.label == "Klaar, lijst verbergen").click().run()
+    assert any("Elke leraar heeft al een account" in c.value for c in at.caption)
+    assert not any("Wachtwoord" in d.value.columns for d in at.dataframe)
