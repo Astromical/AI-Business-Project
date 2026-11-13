@@ -44,7 +44,7 @@ if berekening is not None and not service.is_actueel(berekening, data):
     st.info(
         "De gegevens zijn veranderd sinds de laatste berekening. Bereken het rooster opnieuw."
     )
-berekening = berekening or service.bewaard_rooster(pad, data, instellingen.zware_vakken)
+berekening = berekening or service.bewaard_rooster(pad, data, instellingen)
 if berekening is not None:
     resultaat = berekening.resultaat
     kolommen = st.columns(4)
@@ -77,7 +77,10 @@ if berekening is not None:
         )
     vorige = berekening.vorige_strafscore
     if berekening.bewaard:
-        st.caption("Dit is het rooster dat eerder in de database is opgeslagen.")
+        st.caption(
+            "Dit is het rooster dat eerder in de database is opgeslagen. "
+            "De strafscore volgt de gewichten in de zijbalk."
+        )
         if berekening.schendingen:
             st.warning(
                 "Het bewaarde rooster past niet meer bij de gegevens (die zijn na het opslaan "

@@ -80,29 +80,44 @@ def _controleer_klassen(data: ProbleemData) -> list[Melding]:
 
 
 def _controleer_leraren(data: ProbleemData) -> list[Melding]:
-    """Een leraar mag niet meer lesuren hebben dan beschikbare tijdslots."""
+    """Een leraar mag niet meer lesuren hebben dan hij in de week kan geven."""
     aantal = Counter(uur.leraar_id for uur in data.lesuren)
-    ids = set(data.tijdslot_per_id)
     meldingen = []
     for leraar in data.leraren:
-        beschikbaar = len(ids - leraar.onbeschikbaar)
-        ruimte = leraar.max_uren_per_dag * len(data.dagen)
-        if aantal[leraar.id] > ruimte:
-            meldingen.append(
-                Melding(
-                    "fout",
-                    f"Leraar {leraar.naam} heeft {aantal[leraar.id]} lesuren, maar mag per dag "
-                    f"maximaal {leraar.max_uren_per_dag} uur geven ({ruimte} uur in {len(data.dagen)} dagen).",
-                )
-            )
-        if aantal[leraar.id] > beschikbaar:
-            meldingen.append(
-                Melding(
-                    "fout",
-                    f"Leraar {leraar.naam} heeft {aantal[leraar.id]} lesuren, "
-                    f"maar is maar op {beschikbaar} tijdslots beschikbaar.",
-                )
-            )
+        meldingen += _controleer_leraar(data, leraar, aantal[leraar.id])
+    return meldingen
+
+
+def _capaciteit(data: ProbleemData, leraar: Leraar) -> int:
+    """Uren die een leraar kan geven: per dag het minimum van maximum en vrije tijdslots."""
+    vrij = Counter(s.dag for s in data.tijdslots if s.id not in leraar.onbeschikbaar)
+    return sum(min(leraar.max_uren_per_dag, vrij[dag]) for dag in data.dagen)
+
+
+def _controleer_leraar(data: ProbleemData, leraar: Leraar, n: int) -> list[Melding]:
+    """De meldingen voor één leraar met n lesuren."""
+    meldingen = []
+    ruimte = leraar.max_uren_per_dag * len(data.dagen)
+    beschikbaar = len(set(data.tijdslot_per_id) - leraar.onbeschikbaar)
+    if n > ruimte:
+        meldingen.append(Melding(
+            "fout",
+            f"Leraar {leraar.naam} heeft {n} lesuren, maar mag per dag maximaal "
+            f"{leraar.max_uren_per_dag} uur geven ({ruimte} uur in {len(data.dagen)} dagen).",
+        ))
+    if n > beschikbaar:
+        meldingen.append(Melding(
+            "fout",
+            f"Leraar {leraar.naam} heeft {n} lesuren, maar is maar op {beschikbaar} tijdslots beschikbaar.",
+        ))
+    capaciteit = _capaciteit(data, leraar)
+    if not meldingen and n > capaciteit:  # beide grenzen samen, per dag
+        meldingen.append(Melding(
+            "fout",
+            f"Leraar {leraar.naam} heeft {n} lesuren, maar kan met het maximum van "
+            f"{leraar.max_uren_per_dag} uur per dag en de onbeschikbaarheid samen maar "
+            f"{capaciteit} uur geven.",
+        ))
     return meldingen
 
 

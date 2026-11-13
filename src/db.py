@@ -163,6 +163,8 @@ def sla_tabel_op(
 
     Verwijdert alleen de opgegeven sleutels en schrijft de rijen met een upsert; de
     hele tabel wordt nooit gewist, zodat ON DELETE CASCADE niets ongemerkt meeneemt.
+    Een verwijderd lokaal verdwijnt ook uit het bewaarde rooster; die lesuren staan dan
+    niet meer ingepland en de app meldt dat het rooster niet meer past.
     Bij een fout wordt niets opgeslagen.
     """
     if tabel not in TABEL_CONFIG:
@@ -171,6 +173,8 @@ def sla_tabel_op(
     wis = f"DELETE FROM {tabel} WHERE " + " AND ".join(f"{k} = ?" for k in sleutel)
     try:
         with con:
+            if tabel == "lokaal":  # ingepland heeft geen cascade op lokaal
+                con.executemany("DELETE FROM ingepland WHERE lokaal_id = ?", verwijder)
             con.executemany(wis, verwijder)
             con.executemany(_upsert_sql(tabel), _waarden(tabel, rijen))
     except sqlite3.IntegrityError as fout:
