@@ -5,6 +5,7 @@ import io
 from pathlib import Path
 
 import pytest
+from conftest import log_in_op_pagina
 from streamlit.testing.v1 import AppTest
 
 from src import service
@@ -67,17 +68,15 @@ def test_csv_heeft_juiste_kolommen_en_rijen(voorbeeld):
 def test_rooster_overleeft_herstarten_van_de_app(tmp_path):
     pad = str(tmp_path / "rooster.db")
     service.vul_voorbeeld(pad, "voorbeeld")
-    pagina = str(ROOT / "pages" / "2_Rooster.py")
-    at = AppTest.from_file(pagina, default_timeout=90)
-    at.session_state["pad"] = pad
+    pagina = str(ROOT / "paginas" / "2_Rooster.py")
+    at = log_in_op_pagina(AppTest.from_file(pagina, default_timeout=90), pad)
     at.run()
     at = next(b for b in at.button if b.label == "Rooster berekenen").click().run()
     at = next(b for b in at.button if b.label == "Opslaan in database").click().run()
     assert not at.exception
     # een nieuwe sessie (zoals na herstarten) toont het bewaarde rooster zonder te rekenen
-    nieuw = AppTest.from_file(pagina, default_timeout=90)
-    nieuw.session_state["pad"] = pad
+    nieuw = log_in_op_pagina(AppTest.from_file(pagina, default_timeout=90), pad)
     nieuw.run()
     assert not nieuw.exception
-    assert len(nieuw.table) == 3
+    assert len(nieuw.get("html")) == 3
     assert {m.label: m.value for m in nieuw.metric}["Schendingen"] == "0"

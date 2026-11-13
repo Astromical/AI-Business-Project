@@ -485,6 +485,94 @@ Teamkeuzes (30 oktober 2026): zware vakken voor Z4 = alleen wiskunde; standaardg
 - Op de grote variant zijn er na 30 s verbeteren nog veel strafpunten, vooral tussenuren van leraren; meer verbetertijd helpt, maar dat is niet opnieuw gemeten met alle regels aan.
 - Sprintreview 4 en de review per stap door een teamlid zijn aan het team.
 
+## Extra's na sprint 4
+
+### Rollen en inloggen (30 oktober 2026)
+
+Op verzoek van het team, buiten de stappen van PLAN.md. Inloggen staat in PLAN.md nog onder "Buiten scope"; dat moet het team zelf bijwerken.
+
+**Bestanden:**
+
+- nieuw: `src/auth.py`, `pages/3_Mijn_rooster.py`, `pages/4_Gebruikers.py`, `tests/test_rollen.py`
+- gewijzigd: `data/schema.sql` (tabel `gebruiker`), `src/models.py` (`Gebruiker`, `Rol`, `ROLLEN`), `src/db.py`, `src/service.py`, `src/ui.py`, `app.py` (`st.navigation` per rol), `pages/1_Gegevens.py`, `pages/2_Rooster.py`, `README.md`, `docs/DEMO.md`, `tests/conftest.py`, `tests/test_beheer.py`, `tests/test_opslaan.py`, `tests/test_service.py`
+
+**Wat er gebouwd is:** drie rollen (beheerder, roostermaker, leraar) met een vaste rechtentabel in `src/auth.py`. Wachtwoorden met `hashlib.scrypt` uit de standaardbibliotheek, dus geen nieuw pakket. Het eerste account wordt in de app aangemaakt; er staat geen standaardwachtwoord in de code. Elke pagina controleert de rol zelf (`vereis_recht`), en de rol wordt bij elke klik opnieuw uit de database gelezen. Uitloggen wist de hele sessie behalve het databasepad.
+
+**Keuzes:**
+
+- De SQL staat in `db.py`; `auth.py` kent geen database.
+- `app.py` gebruikt ook vóór het inloggen `st.navigation`, anders toont Streamlit de map `pages/` in de zijbalk.
+- De eerste beheerder wordt met één `INSERT ... WHERE NOT EXISTS` aangemaakt, zodat er nooit twee kunnen ontstaan.
+- `leraar_id` staat op `ON DELETE SET NULL`: voorbeelddata opnieuw laden laat het account staan, maar de koppeling valt weg.
+- De pagina Rooster toont bij een lege database nu een uitleg; de oude melding "Er is nog geen database" kon niet meer voorkomen, want de accounts staan in diezelfde database.
+
+**Aangepaste tests:** de paginatests loggen nu eerst in via `log_in_op_pagina`. `test_pagina_zonder_database_toont_uitleg` heet nu `test_pagina_zonder_gegevens_toont_uitleg` en verwacht de nieuwe tekst. `test_startpagina_start` gebruikt een tijdelijke database, zodat de test `data/rooster.db` niet meer aanraakt.
+
+**Testresultaat:**
+
+- `tests/test_rollen.py`: 50 geslaagd. Tien bewust ingebouwde lekken (controle weg, elk wachtwoord goed, andermans rooster en dergelijke) werden elk door minstens één test gevangen.
+- Volledige run: 200 geslaagd, 2 gefaald (daarna kwam er in `tests/test_rollen.py` nog één test bij, die hierboven is meegeteld).
+- De 2 gefaalde tests zijn `test_voorbeelddata_binnen_30_seconden` en `test_voorbeelddata_met_h5_h6_blijft_oplosbaar`: 34 à 38 s tegen een limiet van 30 s. Ze falen op een schone kopie van `main` (a43acc2) op dezelfde manier (36 s), en `solver.py` en `constraints.py` zijn niet gewijzigd. Deze stap is dus niet de oorzaak.
+- Oorzaak van die 2 tests: sinds "Tijdslimiet pas vanaf een geldig rooster" krijgt fase 2 zelf al 30 s, dus `oplostijd_s < 30` lukt alleen als het optimum vroeg gevonden wordt. Op een druk toestel (hier onder meer Docker) gebeurde dat niet: status `geldig`, strafscore 151 à 160, zoeken 6 à 8 s in plaats van ongeveer 3 s. Niet gemeten op een rustig toestel.
+
+**Open punten:**
+
+- Inloggen, de navigatie als beheerder en het account `peeters` zijn door het team in de browser gebruikt. De rest van de rondgang (pagina Gebruikers, inloggen als leraar en roostermaker) is getest met AppTest en nog niet bevestigd in de browser.
+- Beslissing nodig over de 2 tijdtests: de test aanpassen aan de nieuwe tijdslimiet, of de limiet herzien.
+- Streamlit is standaard vanaf het netwerk bereikbaar en wie als eerste een database zonder accounts opent, wordt beheerder. De README beschrijft `--server.address localhost`.
+- Een bewaard rooster is meteen zichtbaar voor leraren; er is geen concept of publicatie.
+- Geen blokkering na foute pogingen, geen HTTPS en geen wachtwoordherstel voor de enige beheerder. Na vernieuwen van de pagina log je opnieuw in.
+- Een gebruiker kan het eigen wachtwoord niet zelf wijzigen; dat doet de beheerder.
+
+### Roosters omzetten met MCP (30 oktober 2026)
+
+Op verzoek van het team, buiten de stappen van PLAN.md, op branch `feature/conversie` (vanaf `main`). De eerste commit zet alleen om; daarna is op verzoek de uploadzone toegevoegd.
+
+**Bestanden:** nieuw: `src/conversie.py`, `mcp_server.py`, `.mcp.json`, `tests/test_conversie.py`. Gewijzigd: `requirements.txt` (`openpyxl`, `mcp>=2`), `README.md`.
+
+**Wat er gebouwd is:** omzetten naar `klas, vak, leraar, uren_per_week, soort_lokaal` vanuit CSV, TSV, Excel, JSON en WebUntis-JSON, met de MCP-tools `formaat`, `bekijk_bestand`, `converteer_bestand` en `converteer_rijen`. De laatste controleert rijen die een AI-assistent uit bijvoorbeeld een PDF haalt. Uren worden uit de duur van blokken opgeteld; wat niet past, wordt gemeld.
+
+**Testresultaat:** `tests/test_conversie.py`: 35 geslaagd, met verzonnen gegevens. De MCP is getest via een echte stdio-verbinding en op één echte WebUntis-export; die export staat niet in de repo. Geen bestaand bestand onder `src/`, `pages/` of `tests/` is gewijzigd, dus de volledige suite is niet opnieuw gedraaid.
+
+**Open punten:**
+
+- `.mcp.json` is niet getest vanuit een nieuwe Claude Code-sessie.
+- Echte namen gaan via de MCP naar de AI-assistent; het team moet afspreken of dat mag.
+- Gedeelde lessen, blokken en parallelle lessen passen niet in het model en worden alleen gemeld.
+
+### Uploadzone in de app (30 oktober 2026)
+
+Op verzoek van het team, op branch `feature/conversie`.
+
+**Bestanden:** nieuw: `pages/6_Importeren.py`. Gewijzigd: `app.py`, `src/auth.py` (recht `importeren` voor beheerder en roostermaker), `src/beheer.py` (`importeer`), `src/db.py` (`importeer_lessen` in één transactie; `sla_tabel_op` deelt nu de upsert), `tests/test_conversie.py`, `README.md`.
+
+**Wat er gebouwd is:** bestand kiezen, voorbeeld en meldingen bekijken, en pas daarna toevoegen. Een onvolledige omzetting moet eerst bevestigd worden. Opnieuw importeren verdubbelt niets.
+
+**Testresultaat:** `tests/test_conversie.py`, `tests/test_beheer.py` en `tests/test_rollen.py`: 106 geslaagd, met nagebootst uploaden via AppTest. De volledige suite is niet opnieuw gedraaid; de solver is niet gewijzigd.
+
+**Volledige route:** een verzonnen WebUntis-JSON (klas 4TEST, 24 lesuren) bovenop de voorbeelddata gaf via de pagina's Importeren en Rooster (AppTest) status `geldig`, 37 s, strafscore 102 en 0 schendingen. Een echte export met 50 lesuren past niet: het schema laat maximaal 40 tijdslots toe.
+
+**Open punten:** Geïmporteerde leraren krijgen maximaal 8 uur per dag.
+
+### Parallelle vakken als groepen (30 oktober 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. De WebUntis-omzetting zet vakken die parallel lopen in aparte groepen (`3ITAI`, `3ITAI-2`, ...), omdat H4 een klas maar één les tegelijk geeft. De indeling is per vak en altijd gelijk. `.gitignore` negeert nu `data/*.db`.
+
+**Testresultaat:** `tests/test_conversie.py`: 45 geslaagd. Een echte export via de pagina's Importeren en Rooster (AppTest, op een kopie): 15 lessen, 50 lesuren, 4 groepen, 12 leraren, 5 dagen × 8 uur, 6 verzonnen lokalen: status `optimaal` in 19 s, strafscore 25 (5 dubbele vakuren), 0 schendingen. De export staat niet in de repo.
+
+**Open punten:**
+
+- De solver houdt niet tegen dat een vak uit `3ITAI-2` samenvalt met een vak uit `3ITAI` dat dezelfde studenten volgen. Dit is geen fout in de checker: het model kent de overlap tussen groepen niet.
+- Gedeelde lessen met andere klassen, de echte lokalen en de beschikbaarheid van docenten zitten niet in dit rooster.
+
+### Upload op een lege database (30 oktober 2026)
+
+Op verzoek van het team, op branch `feature/conversie`: één database, en een upload is genoeg om te rekenen. Vóór het toevoegen vult `beheer.vul_basis_aan` ontbrekende tijdslots (tot 8 uur per dag) en automatische lokalen aan. Er wordt niets gewist.
+
+**Testresultaat:** `tests/test_conversie.py` en `tests/test_beheer.py`: 61 geslaagd. Een echte export op een kopie van een lege database: 40 tijdslots, 4 automatische lokalen, 12 leraren, 15 lessen, 50 lesuren, status `optimaal` in 10 s, strafscore 25, 0 schendingen.
+
+**Open punten:** de automatische lokalen zijn geen echte lokalen en krijgen geen namen uit het bestand. Niet in de browser getest.
+
 ### Extra: verder verbeteren vanaf een veilige versie (30 oktober 2026)
 
 Op verzoek van het team, buiten de stappen van PLAN.md: als een berekend rooster nog strafpunten heeft, moet je verder kunnen rekenen vanaf dat rooster, zonder het kwijt te raken.
@@ -512,6 +600,225 @@ Op verzoek van het team, buiten de stappen van PLAN.md: als een berekend rooster
 
 - De knop is alleen headless getest (AppTest); het team moet hem één keer in de browser proberen.
 - De veilige versie leeft in de sessie van de app. Wie hem ook na het afsluiten wil bewaren, klikt "Opslaan in database".
+
+### Tijdtests meten de zoektijd (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. Dit lost het open punt "2 tijdtests" uit "Rollen en inloggen" op.
+
+**Bestanden:** `tests/test_solver.py`, `tests/test_h5_h6.py`. De solver is niet gewijzigd.
+
+**Wat er veranderd is:** `test_voorbeelddata_binnen_30_seconden` en `test_voorbeelddata_met_h5_h6_blijft_oplosbaar` controleren nu `tijd_zoeken_s < 30` in plaats van `oplostijd_s < 30`. Fase 2 krijgt zelf al de tijdslimiet van 30 s, dus de totale tijd kon bijna nooit onder 30 s blijven. PLAN.md vraagt "binnen 30 seconden een geldig rooster", en dat is de tijd van fase 1.
+
+**Testresultaat:** vóór de wijziging faalden beide tests (status `optimaal`, strafscore 0, zoeken 5,1 s, totaal 30,9 s). Na de wijziging: volledige suite 250 geslaagd in 8 minuten.
+
+**Open punten:** de totale looptijd (zoeken plus verbeteren) wordt door geen enkele test begrensd.
+
+### Duidelijkere weg van gegevens naar rooster (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`: alleen de UI duidelijker maken, verder niets veranderen.
+
+**Bestanden:** `app.py`, `src/ui.py`, `pages/2_Rooster.py`, `pages/6_Importeren.py`, `tests/test_service.py`, `tests/test_conversie.py`.
+
+**Wat er veranderd is:**
+
+- De startpagina toont drie stappen (gegevens invoeren, rooster berekenen, rooster delen), met wat er al ingevoerd is en links naar de juiste pagina's. Een leraar ziet alleen een link naar Mijn rooster.
+- De lege pagina Rooster verwijst nu ook naar Importeren. Zijn er fouten in de gegevens, dan staat er een link naar Gegevens.
+- Na een import staat er een link "Volgende stap: rooster berekenen" en is de uploadzone weer leeg.
+- `link_naar` in `src/ui.py` linkt alleen naar pagina's die de rol mag openen. `PAGINAS` staat nu in `src/ui.py` in plaats van `app.py`.
+
+**Testresultaat:** volledige suite 253 geslaagd (3 nieuwe tests voor de startpagina, 1 uitgebreide importtest).
+
+**Open punten:**
+
+- Niet in de browser bekeken. In AppTest werken de links via `app.py`. Een los gestarte pagina toont in plaats daarvan "Ga in de zijbalk naar ...".
+- Bewust niet veranderd: "Voorbeelddata laden" wist nog altijd alles zonder bevestiging, en het veld "Databasepad" staat nog in de zijbalk.
+
+### Rol beheerder geschrapt (12 november 2026)
+
+Teamkeuze, op branch `feature/conversie`: een beheerder valt buiten de scope van het project. Er blijven twee rollen over. De roostermaker neemt alles van de beheerder over: accounts, voorbeelddata, database leegmaken en het databasepad.
+
+**Bestanden:** `src/models.py`, `src/auth.py`, `src/db.py`, `src/service.py`, `src/ui.py`, `pages/3_Mijn_rooster.py`, `data/schema.sql`, `README.md`, `tests/test_rollen.py`, `tests/test_service.py`, `tests/test_conversie.py`.
+
+**Wat er veranderd is:**
+
+- `Rol` is nu `roostermaker` of `leraar`. Het eerste account wordt een roostermaker (`maak_eerste_roostermaker`).
+- De laatste roostermaker kan niet verwijderd of leraar gemaakt worden; vroeger gold dat voor de laatste beheerder.
+- Datamodel: de CHECK op `gebruiker.rol` laat geen `beheerder` meer toe. `maak_schema` zet bestaande beheerders om naar roostermaker. In een oude database blijft de oude CHECK staan (SQLite wijzigt een bestaande tabel niet), maar de code schrijft de rol niet meer.
+- `data/rooster.db`: het account `beheerder` is nu roostermaker; de naam is gebleven.
+
+**Testresultaat:** volledige suite 254 geslaagd. Nieuw: `test_oude_beheerder_wordt_roostermaker`. Twee tests maken nu eerst een tweede roostermaker aan, omdat de laatste niet kan verdwijnen.
+
+**Open punten:** elke roostermaker kan accounts beheren en de hele database leegmaken.
+
+### Rol bovenaan, uitloggen verplaatst, minder labels (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`.
+
+**Bestanden:** `src/ui.py`, `src/auth.py`, `src/seed.py`, `README.md`, `tests/test_rollen.py`, `tests/test_service.py`.
+
+**Wat er veranderd is:**
+
+- Bovenaan elke pagina staat links de rol in het groot en vet, met daaronder "Ingelogd als ...". De knop Uitloggen staat rechts op dezelfde regel, niet meer in de zijbalk.
+- De roostermaker heeft geen pagina Mijn rooster meer (recht `eigen_rooster` weg). Alleen leraren zien die pagina.
+- De namen in de voorbeelddata hebben geen "(voorbeeld)" meer. De data blijft als voorbeeld gelabeld: in de docstring van `src/seed.py` en met `LABEL` in de zijbalk onder de voorbeeldknoppen. In `data/rooster.db` is het label ook uit 10 leraarnamen en 7 lokaalnamen gehaald.
+
+**Testresultaat:** volledige suite 255 geslaagd.
+
+**Open punten:** niet in de browser bekeken. Teamafspraak om na te kijken: CLAUDE.md vraagt dat voorbeelddata "als voorbeeld gelabeld" is; de namen zelf dragen dat label niet meer.
+
+### Rustigere zijbalk voor de database (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`.
+
+**Bestanden:** `src/ui.py`, `README.md`, `tests/test_rollen.py`.
+
+**Wat er veranderd is:**
+
+- "Ingelogd als ..." staat niet meer onder de rol.
+- De drie voorbeeldknoppen zijn één uitklapblok **Voorbeelddata**. Je kiest er Gewone school, Onmogelijk rooster of Grote school, met bij elk een korte uitleg, en klikt op **Voorbeeld laden**. Er staat bij dat het alle gegevens vervangt en de accounts laat staan; `LABEL` staat er ook.
+- Databasepad en Database leegmaken staan in een ingeklapt blok **Geavanceerd**.
+- Meldingen na laden of leegmaken verschijnen als toast.
+
+**Testresultaat:** volledige suite 256 geslaagd. Nieuw: `test_roostermaker_laadt_een_gekozen_voorbeeld`.
+
+**Open punten:** niet in de browser bekeken.
+
+### AP-klassen als datasets (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. De echte WebUntis-JSON van 3ITAI stond niet meer op de computer: `~/Downloads/webuntis_voorbeeld.json` is de verzonnen klas 4TEST. De lessen zijn daarom met de hand overgetikt uit vier WebUntis-screenshots (week van 7 december 2026).
+
+**Bestanden:** `src/service.py` (`datasets`, `laad_dataset`), `src/ui.py`, `.gitignore`, `README.md`, `tests/test_service.py`. Lokaal en niet in git: `data/datasets/AP - 3ITAI.csv`, `AP - 1ITVTAI_TI.csv`, `AP - beide klassen.csv` en `LEESMIJ.md`.
+
+**Wat er gebouwd is:** elk CSV-bestand in `data/datasets/` verschijnt onder **Voorbeelddata** in de zijbalk. Laden wist de gegevens (de accounts niet), maakt 5 × 8 tijdslots en gebruikt dezelfde import als de pagina Importeren.
+
+**Testresultaat:** de drie datasets geven elk status `optimaal` met 0 schendingen: 3ITAI (24 lesuren) in 0,4 s met strafscore 15, 1ITVTAI_TI (30 lesuren) in 0,6 s met strafscore 0, beide klassen (54 lesuren) in ongeveer 3,5 s met strafscore 15. `data/rooster.db` bevat nu "AP - beide klassen". Twee nieuwe tests.
+
+**Open punten:**
+
+- 3ITAI mist de keuzeprojecten van maandag (namen afgekapt, 3 blokken verborgen). Project Maker telt 2 uur, maar loopt na 18:00 door.
+- Gedeelde lessen (Trends in AI, AI and Society, AI for Business) staan bij "beide klassen" twee keer in het rooster, bij dezelfde docent.
+- Labo en theorie zijn niet gescheiden; alle lessen staan in een gewoon lokaal.
+- Echte docentcodes staan nu lokaal in `data/datasets/` en in `data/rooster.db`, niet in git.
+
+### Regels onder Geavanceerd (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. De verbetertijd en de gewichten van de zachte regels Z1-Z4 staan niet meer als losse groep "Instellingen" in de zijbalk. Op de pagina Rooster staan ze nu bovenaan in het blok **Geavanceerd**, boven de database. Op de andere pagina's bevat dat blok alleen de database.
+
+**Bestanden:** `src/ui.py` (`zijbalk_met_regels` vervangt `instellingen_zijbalk`), `pages/2_Rooster.py`, `README.md`, `tests/test_service.py`.
+
+**Testresultaat:** volledige suite 259 geslaagd; nieuw: `test_regels_staan_in_het_blok_geavanceerd`.
+
+**Open punten:** de harde regels (H1-H7) zijn niet aan of uit te zetten in de app; dat kan alleen in de code (`uitgeschakeld`).
+
+### Duidelijkere meldingen bij lege of onvolledige gegevens (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`.
+
+**Bestanden:** `src/ui.py` (`lege_start`), `app.py`, `pages/2_Rooster.py`, `tests/test_service.py`.
+
+**Wat er veranderd is:**
+
+- Zonder lessen tonen Start en Rooster dezelfde uitleg, zonder rode foutmelding: "Welkom! Voeg eerst lessen toe, dan maakt de app er een weekrooster van.", met links naar Importeren en Gegevens, en voor de roostermaker een tip over Voorbeelddata.
+- Zijn er wel lessen maar ontbreekt er iets, dan noemt de startpagina de fouten zelf in plaats van "De pagina Rooster toont welke".
+- De pagina Rooster toont de uitleg nu zodra er geen lessen zijn, ook als er al tijdslots bestaan.
+
+**Testresultaat:** volledige suite 260 geslaagd; daarna is alleen de welkomstzin aangepast en zijn `tests/test_service.py` en `tests/test_rollen.py` opnieuw gedraaid: 74 geslaagd. Nieuw: `test_startpagina_toont_welke_fouten_er_zijn`.
+
+**Open punten:** niet in de browser bekeken.
+
+### Ingelogd blijven na vernieuwen, kortere voorbeeldkeuze (12 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`.
+
+**Bestanden:** `src/auth.py` (`maak_sessiecode`, `lees_sessiecode`), `src/service.py`, `src/ui.py`, `.gitignore`, `README.md`, `tests/test_rollen.py`, `tests/test_service.py`.
+
+**Wat er veranderd is:**
+
+- Na het inloggen staat een met HMAC-SHA256 ondertekende sessiecode in de adresbalk (`?sessie=...`), 8 uur geldig. Vernieuwen houdt je ingelogd; uitloggen haalt de code weg. De rol wordt nog altijd bij elke klik uit de database gelezen, dus een verwijderd account komt er met een oude code niet meer in. De sleutel staat in `.sessiesleutel` naast de database (niet in git). Geen nieuw pakket, geen nieuwe tabel.
+- Voorbeelddata is een keuzelijst in plaats van negen keuzerondjes met uitleg; alleen de uitleg van de gekozen optie staat eronder.
+- De database werd niet leeggemaakt bij vernieuwen: alleen een berekend maar niet opgeslagen rooster verdwijnt, zoals PLAN.md (S3.3) het wil. Dat blijft zo (teamkeuze).
+
+**Testresultaat:** volledige suite 264 geslaagd vóór de keuzelijst. Daarna `tests/test_service.py` en `tests/test_rollen.py` opnieuw: 77 geslaagd en 1 aangepast (`test_pagina_berekent_rooster` telt nu alleen de keuzelijsten in de pagina), die slaagt ook.
+
+**Open punten:**
+
+- Wie de link met `?sessie=` heeft, is tot de code verloopt ingelogd als die gebruiker. Een gewijzigd wachtwoord maakt oude codes niet ongeldig.
+- `test_pagina_berekent_rooster` en de keuzelijst lezen de echte map `data/datasets/`; zonder die map werkt alles ook.
+
+### MCP verwijderd (12 november 2026)
+
+Teamkeuze, op branch `feature/conversie`: de pagina Importeren zet CSV, Excel, JSON en WebUntis-JSON zelf om, en PDF of foto's hoeven niet. De MCP-server voegt dan niets meer toe.
+
+**Bestanden:** verwijderd: `mcp_server.py`, `.mcp.json`. Gewijzigd: `requirements.txt` (`mcp` weg), `src/conversie.py` (de melding bij een PDF verwijst niet meer naar MCP), `tests/test_conversie.py` (4 MCP-tests weg), `README.md` (hoofdstuk "Lessen importeren" in plaats van "Roosters omzetten (MCP)").
+
+**Testresultaat:** volledige suite 260 geslaagd (264 min de 4 MCP-tests).
+
+**Open punten:** het pakket `mcp` staat nog in `.venv`; het wordt niet meer gebruikt.
+
+### Lokalen van de import krijgen een gewone naam (13 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. Lokalen die de import of een dataset zelf aanmaakt, heetten "Lokaal 1 (regulier, automatisch)" met id `AUTO-REGULIER-1`. Nu heten ze "Lokaal 1", "Labo 1" of "Sporthal 1" (id `LOKAAL-1`, ...). De melding na het importeren zegt "lokalen" in plaats van "automatische lokalen". In `data/rooster.db` zijn de twee bestaande lokalen hernoemd.
+
+**Bestanden:** `src/beheer.py` (`LOKAALNAAM`), `pages/6_Importeren.py`, `README.md`.
+
+**Testresultaat:** volledige suite 260 geslaagd.
+
+**Open punten:** aan de naam is niet meer te zien dat een lokaal niet echt bestaat.
+
+### Duidelijker roosterraster (13 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. Het rooster per klas, leraar en lokaal (en Mijn rooster) is geen platte tabel meer maar een HTML-raster: per les een blok in de kleur van het vak, met het vak vet en daaronder op aparte regels de twee andere gegevens (per klas: leraar en lokaal). Lege uren zijn lichte vakjes, dagen staan met een hoofdletter en de uren als "Uur 1". Op een smal scherm scrolt het raster horizontaal. Namen worden ge-escaped.
+
+**Bestanden:** `src/views.py` (`rooster_html` vervangt `rooster_stijl`), `pages/2_Rooster.py`, `pages/3_Mijn_rooster.py`, `tests/test_views.py`, `tests/test_service.py`, `tests/test_rollen.py`, `tests/test_opslaan.py`.
+
+**Testresultaat:** volledige suite 261 geslaagd.
+
+**Open punten:** niet in de browser bekeken.
+
+### Inloggen en account aanmaken als aparte schermen (13 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. Beide schermen staan smal in het midden. **Inloggen** ("Welkom terug", knop Inloggen over de hele breedte, tip bij een vergeten wachtwoord) verschilt nu duidelijk van **Account aanmaken** (alleen zonder accounts): eigen uitleg, wachtwoord twee keer invullen, minimumlengte als hint, en na het aanmaken meteen ingelogd.
+
+**Bestanden:** `src/ui.py`, `tests/test_rollen.py`.
+
+**Testresultaat:** volledige suite 263 geslaagd; nieuw: `test_verschillende_wachtwoorden_maken_geen_account`, `test_inlogscherm_verschilt_van_aanmaken`.
+
+**Open punten:** geen.
+
+### Map pages/ hernoemd naar paginas/ (13 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. Bij het laden toonde Streamlit ongeveer 1,6 seconden zijn eigen menu ("app, Gegevens, Rooster, Mijn rooster, ...") omdat de pagina's in een map met de speciale naam `pages/` stonden; pas daarna nam `st.navigation` het over. Met de map `paginas/` gebeurt dat niet meer. Gemeten in Chrome op een aparte kopie: zonder login meteen het inlogscherm, ingelogd meteen het eigen menu. De instelling `client.showSidebarNavigation = false` is geprobeerd en verworpen: die verbergt ook het eigen menu.
+
+**Bestanden:** `pages/` → `paginas/`, `src/ui.py` (`PAGINAS`), `app.py` (commentaar), de paginapaden in `tests/`. `docs/PLAN.md` en `docs/SPRINTPLANNING.md` noemen nog `pages/`; die plannen zijn niet aangepast.
+
+**Testresultaat:** volledige suite 263 geslaagd.
+
+**Open punten:** geen.
+
+### Accounts voor alle leraren in één keer (13 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. Op de pagina Gebruikers maakt **Accounts maken voor alle leraren** een account voor elke leraar zonder account: rol leraar, gekoppeld aan die leraar, de leraarcode in kleine letters als gebruikersnaam (bij een bezette naam met volgnummer) en een tijdelijk wachtwoord van 10 tekens zonder verwarrende tekens. Alles in één transactie; bestaande accounts blijven ongemoeid. De wachtwoorden staan eenmalig in een lijst met CSV-download en verdwijnen na "Klaar" of uitloggen; de database bevat alleen de hashes.
+
+**Bestanden:** `src/auth.py` (`tijdelijk_wachtwoord`), `src/db.py` (`voeg_gebruikers_toe`), `src/service.py` (`maak_leraaraccounts`, `leraren_zonder_account`), `paginas/4_Gebruikers.py`, `README.md`, `tests/test_rollen.py`.
+
+**Testresultaat:** volledige suite 265 geslaagd; nieuw: `test_accounts_voor_alle_leraren`, `test_knop_maakt_accounts_en_toont_de_lijst_een_keer`.
+
+**Open punten:** een leraar kan het eigen wachtwoord niet wijzigen; een kwijtgeraakt wachtwoord zet de roostermaker opnieuw.
+
+### Eén wachtwoord voor leraren, "docent" op Rooster, uurnummers (13 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`.
+
+- Voorlopig hebben alle leraren hetzelfde wachtwoord, `docent123` (`LERAAR_WACHTWOORD` in `src/auth.py`). **Accounts maken voor alle leraren** gebruikt het; er is geen lijst met willekeurige wachtwoorden meer. Bij een leraaraccount zet **Terugzetten naar docent123** het wachtwoord terug; zelf een wachtwoord kiezen kan nog. De bestaande leraaraccounts in `data/rooster.db` staan op `docent123`.
+- "Docent" in plaats van "leraar" alleen op de pagina Rooster (aantallen, tabblad, keuzelijst, regel Z2) en als naam van de rol (`ROL_NAMEN` in `src/ui.py`: linksboven, Mijn rooster, rol in Gebruikers). Intern, in de meldingen van de onderliggende code en in het CSV-formaat blijft het `leraar`.
+- In het rooster staan de uren als 1, 2, 3 in plaats van "Uur 1".
+- Het voorbeeld op Importeren toonde de leraar als "None" na een tussentijdse wijziging van de kolomnaam; het voorbeeld neemt de kolommen nu op volgorde.
+
+**Bestanden:** `src/auth.py`, `src/service.py`, `src/ui.py`, `src/views.py`, `paginas/2_Rooster.py`, `paginas/3_Mijn_rooster.py`, `paginas/4_Gebruikers.py`, `paginas/6_Importeren.py`, `README.md`, `tests/`.
+
+**Testresultaat:** volledige suite 266 geslaagd.
+
+**Open punten:** één gedeeld wachtwoord betekent dat wie de code van een collega kent, als die collega kan inloggen. Alleen voor het prototype.
 
 ## Geblokkeerd
 

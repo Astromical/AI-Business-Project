@@ -20,7 +20,11 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-De app opent in de browser. Kies in de zijbalk **Voorbeelddata laden** (of vul zelf gegevens in op de pagina Gegevens) en ga naar de pagina **Rooster**. De database staat standaard in `data/rooster.db`; die wordt aangemaakt en zit niet in git.
+De app opent in de browser. Bij de eerste start maak je een roostermaker aan. Open daarna in de zijbalk **Voorbeelddata**, kies een voorbeeld en klik op **Voorbeeld laden** (of vul zelf gegevens in op de pagina Gegevens) en ga naar de pagina **Rooster**. De database staat standaard in `data/rooster.db`; die wordt aangemaakt en zit niet in git.
+
+Eigen datasets: elk CSV-bestand in `data/datasets/` (kolommen zoals bij **Importeren**) verschijnt als extra keuze onder **Voorbeelddata**. Laden wist de gegevens, maakt 5 dagen van 8 lesuren en leest de lessen in; accounts blijven. Die map zit niet in git, omdat er echte schoolgegevens in kunnen staan.
+
+Streamlit is standaard ook bereikbaar vanaf andere toestellen op hetzelfde netwerk, en wie de app als eerste opent op een database zonder accounts wordt roostermaker. Gebruik daarom `streamlit run app.py --server.address localhost` als alleen jij erbij hoeft.
 
 ### Met Docker
 
@@ -40,10 +44,26 @@ python -m src.cli solve                     # rooster berekenen en per klas afdr
 python -m src.cli check                     # berekenen en onafhankelijk controleren op H1-H7
 ```
 
-## De twee pagina's
+## Rollen
 
+| | Roostermaker | Leraar |
+| --- | --- | --- |
+| Accounts beheren | ja | nee |
+| Voorbeelddata laden, database leegmaken, databasepad | ja | nee |
+| Gegevens aanpassen en importeren | ja | nee |
+| Rooster berekenen, opslaan en volledig bekijken | ja | nee |
+| Eigen rooster bekijken (als er een leraar gekoppeld is) | nee | ja |
+
+Een aparte rol beheerder valt buiten dit project. Accounts met de oude rol beheerder worden bij het openen van de database roostermaker.
+
+De navigatie toont alleen de pagina's van je rol, en elke pagina controleert de rol opnieuw. De rol wordt bij elke klik uit de database gelezen, dus een wijziging geldt meteen. Wachtwoorden staan alleen als scrypt-hash in de tabel `gebruiker`. Accounts blijven staan bij "Database leegmaken" (onder **Geavanceerd** in de zijbalk) en bij het laden van voorbeelddata, maar de koppeling met een leraar valt dan weg en moet je opnieuw leggen op de pagina **Gebruikers**.
+
+## De pagina's
+
+- **Gebruikers** (roostermaker): accounts aanmaken, rol en leraar wijzigen, een nieuw wachtwoord instellen en accounts verwijderen. De laatste roostermaker kan niet verdwijnen. Met **Accounts maken voor alle leraren** krijgt elke leraar zonder account in één keer een account, gekoppeld aan die leraar, met de leraarcode als gebruikersnaam. Voorlopig hebben alle leraren hetzelfde wachtwoord, `docent123` (`LERAAR_WACHTWOORD` in `src/auth.py`); bij een leraaraccount zet **Terugzetten naar docent123** het wachtwoord terug. Dat is alleen bedoeld voor het prototype.
+- **Mijn rooster**: het eigen rooster van een leraar, alleen om te bekijken. Dit is het rooster dat met "Opslaan in database" is bewaard.
 - **Gegevens**: dagen en uren per dag instellen, en leraren, lokalen, onbeschikbaarheid en lessen invullen of aanpassen. Bij het opslaan wordt alleen gewijzigd wat de gebruiker echt aanpast; foute invoer geeft een melding en laat de database ongewijzigd. Tijdslots opnieuw aanmaken wist de onbeschikbaarheid en het bewaarde rooster (de app waarschuwt eerst).
-- **Rooster**: toont de aantallen en de meldingen van de validatie, berekent het rooster en toont status, oplostijd, schendingen, strafscore en per zachte regel het aantal (tussenuren klassen, tussenuren leraren, dubbele vakuren, zware vakken in het laatste uur). Het rooster is te bekijken per klas, per leraar en per lokaal, op te slaan in de database en te downloaden als CSV. Is er geen rooster mogelijk, dan staat er een uitleg bij. De tijd om te verbeteren en de gewichten van de zachte regels stel je in de zijbalk in (standaardwaarden in `config.toml`).
+- **Rooster**: toont de aantallen en de meldingen van de validatie, berekent het rooster en toont status, oplostijd, schendingen, strafscore en per zachte regel het aantal (tussenuren klassen, tussenuren leraren, dubbele vakuren, zware vakken in het laatste uur). Het rooster is te bekijken per klas, per leraar en per lokaal, op te slaan in de database en te downloaden als CSV. Is er geen rooster mogelijk, dan staat er een uitleg bij. De tijd om te verbeteren en de gewichten van de zachte regels stel je in de zijbalk in onder **Geavanceerd** (standaardwaarden in `config.toml`).
 
 ## Regels
 
@@ -82,7 +102,7 @@ Gewicht 0 schakelt een regel uit. Welke vakken "zwaar" zijn, staat in `config.to
 ## Hoe de solver rekent: twee fases
 
 1. **Fase 1 (zoeken)** zoekt alleen een rooster dat alle harde regels H1–H7 haalt, zonder naar tussenuren te kijken. Dat duurt zo lang als nodig, tot hoogstens `max_tijd_zoeken_s` (standaard 300 seconden, in `config.toml`).
-2. **Fase 2 (verbeteren)** begint pas als er een geldig rooster is, vertrekt van dat rooster en vermindert de strafpunten van de zachte regels Z1–Z4. De tijdslimiet uit de zijbalk (`tijdslimiet_s`, standaard 30 seconden) geldt alleen voor deze fase.
+2. **Fase 2 (verbeteren)** begint pas als er een geldig rooster is, vertrekt van dat rooster en vermindert de strafpunten van de zachte regels Z1–Z4. De tijdslimiet uit de zijbalk, onder **Geavanceerd** (`tijdslimiet_s`, standaard 30 seconden) geldt alleen voor deze fase.
 
 Zo is er altijd een werkbaar rooster zodra fase 1 er één vindt; fase 2 kan het alleen beter maken. Krijgt fase 2 niets beters, dan blijft het rooster uit fase 1 staan (status `geldig`). Alleen als fase 1 binnen de zoekgrens niets vindt, is er geen rooster. De app toont hoe lang zoeken en verbeteren elk duurden. De totale rekentijd is dus zoeken plus verbeteren en kan langer zijn dan de tijdslimiet.
 
@@ -94,7 +114,15 @@ Is het rooster nog niet `optimaal`, dan staat op de pagina **Rooster** de knop *
 
 ## Grote variant
 
-`--variant groot` (in de app: **Groot voorbeeld laden (traag)**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten met alle zachte regels op hun standaardgewicht: zoeken naar een geldig rooster duurt ongeveer 8 seconden; daarna verbetert de solver 30 seconden, dus in totaal ongeveer 40 seconden. Het resultaat is een werkbaar rooster met status `geldig` en nog strafpunten (in één meting 2202; het verschilt per run). Met **Verder verbeteren** zakte dat in dezelfde meting naar 1441 en daarna naar 1307, telkens na ongeveer 30 seconden. Met meer verbetertijd in de zijbalk worden dat er minder; in een eerdere meting met alleen Z1 en 90 seconden was het rooster na ongeveer 54 seconden optimaal (0 tussenuren). Handig om te laten zien wat de verbetertijd doet.
+`--variant groot` (in de app: **Voorbeelddata** › **Grote school**) maakt een veel krappere school: 16 klassen, 28 leraren, 16 lokalen, 40 tijdslots en 512 lesuren, met 84% bezetting van de gewone lokalen. Gemeten met alle zachte regels op hun standaardgewicht: zoeken naar een geldig rooster duurt ongeveer 8 seconden; daarna verbetert de solver 30 seconden, dus in totaal ongeveer 40 seconden. Het resultaat is een werkbaar rooster met status `geldig` en nog strafpunten (in één meting 2202; het verschilt per run). Met **Verder verbeteren** zakte dat in dezelfde meting naar 1441 en daarna naar 1307, telkens na ongeveer 30 seconden. Met meer verbetertijd in de zijbalk worden dat er minder; in een eerdere meting met alleen Z1 en 90 seconden was het rooster na ongeveer 54 seconden optimaal (0 tussenuren). Handig om te laten zien wat de verbetertijd doet.
+
+## Lessen importeren
+
+Op de pagina **Importeren** zet de app CSV, TSV, Excel (.xlsx), JSON en WebUntis-JSON om naar één vast formaat: `klas, vak, leraar, uren_per_week, soort_lokaal`. Kolomnamen als "docent", "groep" of "lesuren" worden vanzelf herkend. Het tijdstip van een les vervalt, want dat kiest de solver. Het aantal uren komt uit een urenkolom of wordt opgeteld uit de start- en eindtijden. Wat niet past, zoals gedeelde lessen of overlappende blokken, wordt gemeld en niet stilletjes aangepast. PDF en foto's worden niet gelezen.
+
+Parallelle vakken uit een WebUntis-rooster komen in aparte groepen, bijvoorbeeld `3ITAI` en `3ITAI-2`, omdat een klas in het model maar één les tegelijk volgt. De solver houdt daarna niet tegen dat een vak uit `3ITAI-2` samenvalt met een vak uit `3ITAI` dat dezelfde studenten ook volgen.
+
+Op de pagina **Importeren** (roostermaker) kan het ook zonder AI: sleep een CSV-, Excel-, JSON- of WebUntis-bestand in de app, bekijk de lessen en meldingen, en klik op **Lessen toevoegen**. Leraren worden op naam herkend of aangemaakt met maximaal 8 uur per dag; een les met dezelfde klas, vak en leraar krijgt de nieuwe uren. Ontbreken er tijdslots of lokalen, dan vult de import die aan, zonder iets te wissen: tot 8 uur per dag en lokalen met een gewone naam (Lokaal 1, Labo 1, ...) die je daarna kunt hernoemen. Upload op een lege database is dus genoeg om een rooster te berekenen. Is de omzetting onvolledig, dan moet je dat eerst bevestigen.
 
 ## Tests
 
@@ -108,7 +136,10 @@ De volledige testsuite duurt ongeveer vier à vijf minuten, omdat een deel van d
 
 - Een lesuur is altijd één uur; er zijn geen lessen van twee uur.
 - Geen keuzevakken over meerdere klassen, geen lokaalcapaciteit en klasgrootte, geen herplannen na ziekte.
-- Geen inloggen en geen serverdatabase: het is één SQLite-bestand voor één gebruiker.
+- Geen serverdatabase: het is één SQLite-bestand, bedoeld voor kleinschalig gebruik.
+- De rollen zijn bedoeld voor het prototype, niet voor echte schoolgegevens op internet: er is geen HTTPS, geen blokkering na foute inlogpogingen en geen herstel via e-mail. Na het inloggen staat een ondertekende sessiecode in de adresbalk (`?sessie=...`), zodat je na het vernieuwen 8 uur ingelogd blijft; uitloggen haalt de code weg. Deel die link dus niet: wie hem heeft, is tot de code verloopt als jou ingelogd. De sleutel staat in `data/.sessiesleutel` (niet in git); dat bestand verwijderen logt iedereen uit.
+- Er is geen concept of publicatie: elk rooster dat wordt opgeslagen is meteen zichtbaar voor leraren.
+- Ben je het wachtwoord van de enige roostermaker kwijt, dan is er geen herstelfunctie in de app.
 - De lijst zware vakken (Z4) staat alleen in `config.toml`; de app toont ze, maar je kunt ze daar niet wijzigen.
 - De uitleg bij een onoplosbaar rooster kan versoepeling van H5, H6 en H7 per leraar of lokaaltype aanwijzen; een oorzaak in H1 tot en met H4 (te veel lessen tegelijk) krijgt alleen een algemene tekst. Bij grote datasets kan die analyse enkele tientallen seconden duren.
 - De gegevens in `src/seed.py` zijn verzonnen voorbeelddata.

@@ -3,3 +3,4 @@ pandas
 jinja2
 streamlit
 pytest
+openpyxl

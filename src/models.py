@@ -11,6 +11,9 @@ DAGEN: tuple[str, ...] = ("maandag", "dinsdag", "woensdag", "donderdag", "vrijda
 LokaalType = Literal["regulier", "lab", "gym"]
 Ernst = Literal["fout", "waarschuwing"]
 Status = Literal["optimaal", "geldig", "onoplosbaar", "geen_oplossing_binnen_tijd"]
+Rol = Literal["roostermaker", "leraar"]
+
+ROLLEN: tuple[Rol, ...] = ("roostermaker", "leraar")
 
 STANDAARD_GEWICHTEN: dict[str, int] = {"Z1": 10, "Z2": 5, "Z3": 5, "Z4": 2}
 
@@ -136,6 +139,15 @@ class Resultaat:
     strafscore: int = 0
     straf_per_regel: dict[str, int] = field(default_factory=dict)
     tijd_zoeken_s: float = 0.0  # tijd tot het eerste geldige rooster (fase 1)
+
+
+@dataclass(frozen=True)
+class Gebruiker:
+    """Een account zonder wachtwoord; leraar_id verwijst naar de eigen leraar, als die er is."""
+
+    naam: str
+    rol: Rol
+    leraar_id: str | None = None
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,6 @@
 """Tests voor de roosterweergave."""
 
-from src.views import keuzes, rooster_stijl, rooster_tabel, vak_kleur
+from src.views import keuzes, rooster_html, rooster_tabel, vak_kleur
 
 
 def test_tabel_per_klas_heeft_juiste_vorm(klein_probleem, klein_rooster):
@@ -42,10 +42,22 @@ def test_kleur_is_vast_per_vak():
     assert vak_kleur("wiskunde") != vak_kleur("biologie")
 
 
-def test_stijl_geeft_kleur_aan_gevulde_cellen(klein_probleem, klein_rooster):
-    html = rooster_stijl(klein_probleem, klein_rooster, "klas", "1A").to_html()
-    assert vak_kleur("wiskunde") in html
-    assert "pre-line" in html
+def test_html_zet_vak_leraar_en_lokaal_onder_elkaar(klein_probleem, klein_rooster):
+    html = rooster_html(klein_probleem, klein_rooster, "klas", "1A")
+    assert "<b>wiskunde</b><span>Jan</span><span>Lokaal 1</span>" in html
+    assert f"background:{vak_kleur('wiskunde')}" in html
+    assert html.count('class="les"') == 4 and html.count('class="leeg"') == 2  # 1A: 4 lesuren, 6 slots
+    assert "<th>Maandag</th>" in html and '<th class="uur">1</th>' in html and "Uur" not in html
+
+
+def test_html_ontsnapt_namen(klein_probleem, klein_rooster):
+    from dataclasses import replace
+
+    jan = next(l for l in klein_probleem.leraren if l.id == "JAN")
+    leraren = tuple(replace(l, naam="<script>x</script>") if l is jan else l for l in klein_probleem.leraren)
+    data = replace(klein_probleem, leraren=leraren)
+    html = rooster_html(data, klein_rooster, "klas", "1A")
+    assert "<script>x" not in html and "&lt;script&gt;" in html
 
 
 def test_keuzes(klein_probleem):

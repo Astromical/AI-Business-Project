@@ -10,4 +10,10 @@ __pycache__/
 .pytest_cache/
 
 # Database (wordt lokaal aangemaakt)
-data/rooster.db
+data/*.db
+
+# Echte AP-gegevens, alleen lokaal
+data/datasets/
+
+# Geheime sleutel voor sessiecodes
+data/.sessiesleutel

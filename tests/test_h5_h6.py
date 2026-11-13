@@ -75,7 +75,7 @@ def test_voorbeelddata_met_h5_h6_blijft_oplosbaar(tmp_path):
     con.close()
     resultaat = solve(data, Instellingen(30))
     assert resultaat.status in ("optimaal", "geldig")
-    assert resultaat.oplostijd_s < 30
+    assert resultaat.tijd_zoeken_s < 30  # eerste geldige rooster; fase 2 krijgt zelf de tijdslimiet
     for t in resultaat.toewijzingen:
         assert data.lokaal_per_id[t.lokaal_id].type == t.lesuur.lokaaltype
         assert t.tijdslot_id not in data.leraar_per_id[t.lesuur.leraar_id].onbeschikbaar

@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from conftest import log_in_op_pagina
 from streamlit.testing.v1 import AppTest
 
 from src import service
@@ -109,9 +110,8 @@ def test_pagina_reken_verder_vanaf_bewaard_rooster(pad):
     # een geldig rooster zonder zachte regels: heeft bijna zeker strafpunten
     zonder_zachte_regels = Instellingen(10, dict.fromkeys(ZACHTE_REGEL_NAMEN, 0))
     service.bewaar(pad, solve(data, zonder_zachte_regels).toewijzingen)
-    at = AppTest.from_file(str(ROOT / "pages" / "2_Rooster.py"), default_timeout=120)
-    at.session_state["pad"] = pad
-    at = at.run()
+    at = AppTest.from_file(str(ROOT / "paginas" / "2_Rooster.py"), default_timeout=120)
+    at = log_in_op_pagina(at, pad).run()  # de pagina Rooster vraagt een login
     at = next(b for b in at.button if b.label == "Verder verbeteren").click().run()
     assert not at.exception
     meldingen = [m.value for m in at.success] + [m.value for m in at.info]
