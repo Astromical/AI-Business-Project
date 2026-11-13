@@ -14,27 +14,27 @@ KLASSEN = ("1A", "1B", "2A", "2B", "3A", "3B")
 UREN_PER_DAG = {dag: 6 for dag in DAGEN}
 
 LOKALEN = [
-    ("R1", "Lokaal 1 (voorbeeld)", "regulier"),
-    ("R2", "Lokaal 2 (voorbeeld)", "regulier"),
-    ("R3", "Lokaal 3 (voorbeeld)", "regulier"),
-    ("R4", "Lokaal 4 (voorbeeld)", "regulier"),
-    ("R5", "Lokaal 5 (voorbeeld)", "regulier"),
-    ("LAB", "Laboratorium (voorbeeld)", "lab"),
-    ("GYM", "Sporthal (voorbeeld)", "gym"),
+    ("R1", "Lokaal 1", "regulier"),
+    ("R2", "Lokaal 2", "regulier"),
+    ("R3", "Lokaal 3", "regulier"),
+    ("R4", "Lokaal 4", "regulier"),
+    ("R5", "Lokaal 5", "regulier"),
+    ("LAB", "Laboratorium", "lab"),
+    ("GYM", "Sporthal", "gym"),
 ]
 
 # (id, naam, max_uren_per_dag)
 LERAREN = [
-    ("PEE", "Peeters (voorbeeld)", 5),
-    ("MAE", "Maes (voorbeeld)", 5),
-    ("CLA", "Claes (voorbeeld)", 5),
-    ("WIL", "Willems (voorbeeld)", 5),
-    ("JAN", "Janssens (voorbeeld)", 5),
-    ("DUB", "Dubois (voorbeeld)", 6),
-    ("GOO", "Goossens (voorbeeld)", 5),
-    ("HER", "Hermans (voorbeeld)", 5),
-    ("MER", "Mertens (voorbeeld)", 5),
-    ("VER", "Vermeulen (voorbeeld)", 5),
+    ("PEE", "Peeters", 5),
+    ("MAE", "Maes", 5),
+    ("CLA", "Claes", 5),
+    ("WIL", "Willems", 5),
+    ("JAN", "Janssens", 5),
+    ("DUB", "Dubois", 6),
+    ("GOO", "Goossens", 5),
+    ("HER", "Hermans", 5),
+    ("MER", "Mertens", 5),
+    ("VER", "Vermeulen", 5),
 ]
 
 # (dag, uur) waarop een leraar niet kan.
@@ -100,9 +100,9 @@ LERAARGROEPEN_GROOT = [
 def _groot() -> tuple[list, list, list, dict[str, list[tuple[str, int]]]]:
     """Lokalen, leraren, lessen en onbeschikbaarheid van de grote variant."""
     lokalen = (
-        [(f"R{i:02d}", f"Lokaal {i} (voorbeeld)", "regulier") for i in range(1, 12)]
-        + [(f"LAB{i}", f"Laboratorium {i} (voorbeeld)", "lab") for i in range(1, 4)]
-        + [(f"GYM{i}", f"Sporthal {i} (voorbeeld)", "gym") for i in range(1, 3)]
+        [(f"R{i:02d}", f"Lokaal {i}", "regulier") for i in range(1, 12)]
+        + [(f"LAB{i}", f"Laboratorium {i}", "lab") for i in range(1, 4)]
+        + [(f"GYM{i}", f"Sporthal {i}", "gym") for i in range(1, 3)]
     )
     leraren, lessen = [], []
     onbeschikbaar: dict[str, list[tuple[str, int]]] = {}
@@ -111,7 +111,7 @@ def _groot() -> tuple[list, list, list, dict[str, list[tuple[str, int]]]]:
         klassen = [k for k in KLASSEN_GROOT if k[0] == jaar]
         for groep, codes in LERAARGROEPEN_GROOT:
             leraar_id = f"{groep}{jaar}"
-            leraren.append((leraar_id, f"{groep.capitalize()} jaar {jaar} (voorbeeld)", 6))
+            leraren.append((leraar_id, f"{groep.capitalize()} jaar {jaar}", 6))
             for code, vak, type_, uren in VAKKEN_GROOT:
                 if code in codes:
                     lessen += [

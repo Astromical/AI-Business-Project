@@ -63,8 +63,9 @@ def test_rooster_blijft_als_ook_de_strafpunten_niet_lukken(klein_probleem, monke
         return solver, status if len(aanroepen) == 1 else "geen_oplossing_binnen_tijd"
 
     monkeypatch.setattr(solver_module, "_los_op", los_op_alleen_fase_1)
+    monkeypatch.setattr(solver_module, "_vast_rooster", lambda *args: (None, None, 0.0))
     resultaat = solve(klein_probleem, Instellingen(10))
-    assert len(aanroepen) == 3  # fase 1, fase 2 en waardeer
+    assert len(aanroepen) == 2  # fase 1 en fase 2 (zonder hint)
     assert resultaat.status == "geldig"
     assert controleer(klein_probleem, resultaat.toewijzingen) == []
     assert resultaat.strafscore is None

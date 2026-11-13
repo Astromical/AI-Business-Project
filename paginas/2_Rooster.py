@@ -1,34 +1,36 @@
 """Rooster berekenen en bekijken."""
 
-from pathlib import Path
-
 import streamlit as st
 
 from src import service
-from src.ui import ZACHTE_REGEL_NAMEN, instellingen_zijbalk, zijbalk
-from src.views import SOORTEN, keuzes, rooster_csv, rooster_stijl
+from src.auth import mag
+from src.ui import ZACHTE_REGEL_NAMEN, lege_start, link_naar, vereis_recht, zijbalk_met_regels
+from src.views import SOORTEN, keuzes, rooster_csv, rooster_html
 
 st.set_page_config(page_title="Rooster", layout="wide")
-pad = zijbalk()
-instellingen = instellingen_zijbalk()
+gebruiker = vereis_recht("rooster")
+pad, instellingen = zijbalk_met_regels()
 
 st.title("Rooster")
 
-if not Path(pad).exists():
-    st.info("Er is nog geen database. Laad de voorbeelddata in de zijbalk.")
-    st.stop()
-
 data, meldingen = service.laad(pad)
+
+if not data.lessen:
+    lege_start(mag(gebruiker.rol, "demodata"))
+    st.stop()
 
 kolommen = st.columns(5)
 for kolom, (naam, aantal) in zip(kolommen, service.aantallen(data).items()):
-    kolom.metric(naam, aantal)
+    kolom.metric("Docenten" if naam == "Leraren" else naam, aantal)
 
 for melding in meldingen:
     if melding.ernst == "fout":
         st.error(melding.tekst)
     else:
         st.warning(melding.tekst)
+if service.heeft_fouten(meldingen):
+    st.caption("Los eerst de fouten hierboven op; daarna kun je het rooster berekenen.")
+    link_naar("gegevens", "Gegevens aanpassen")
 
 if st.button("Rooster berekenen", disabled=service.heeft_fouten(meldingen)):
     with st.spinner("Eerst een geldig rooster zoeken, daarna verbeteren..."):
@@ -73,6 +75,7 @@ if berekening is not None:
             "gevonden. Controleer of de gegevens niet te krap zijn, of verhoog max_tijd_zoeken_s "
             "in config.toml."
         )
+    vorige = berekening.vorige_strafscore
     if berekening.bewaard:
         st.caption("Dit is het rooster dat eerder in de database is opgeslagen.")
         if berekening.schendingen:
@@ -80,12 +83,26 @@ if berekening is not None:
                 "Het bewaarde rooster past niet meer bij de gegevens (die zijn na het opslaan "
                 "aangepast). Bereken het rooster opnieuw."
             )
+    elif vorige is not None:
+        st.caption(f"Verder verbeterd vanaf het vorige rooster: {resultaat.oplostijd_s:.1f} s.")
+        if resultaat.strafscore is not None and resultaat.strafscore < vorige:
+            st.success(f"Beter rooster gevonden: strafscore van {vorige} naar {resultaat.strafscore}.")
+        else:
+            st.info(f"Geen beter rooster gevonden: het vorige rooster (strafscore {vorige}) blijft staan.")
     else:
         verbeteren = resultaat.oplostijd_s - resultaat.tijd_zoeken_s
         st.caption(
             f"Zoeken naar een geldig rooster: {resultaat.tijd_zoeken_s:.1f} s. "
             f"Verbeteren: {verbeteren:.1f} s."
         )
+    if service.kan_verder(berekening) and st.button(
+        "Verder verbeteren",
+        help="Rekent verder vanaf dit rooster, met de verbetertijd uit de zijbalk. Dit rooster "
+        "blijft de veilige versie: vindt de solver niets beters, dan blijft het staan.",
+    ):
+        with st.spinner(f"Verder verbeteren ({instellingen.tijdslimiet_s:.0f} s)..."):
+            st.session_state["berekening"] = service.reken_verder(data, berekening, instellingen)
+        st.rerun()
     if resultaat.toewijzingen:
         opslaan, download = st.columns(2)
         if opslaan.button("Opslaan in database"):
@@ -97,14 +114,14 @@ if berekening is not None:
             file_name="rooster.csv",
             mime="text/csv",
         )
-        tabs = st.tabs(["Per klas", "Per leraar", "Per lokaal"])
+        tabs = st.tabs(["Per klas", "Per docent", "Per lokaal"])
         for tab, soort in zip(tabs, SOORTEN):
             with tab:
                 opties = keuzes(data, soort)
                 id_ = st.selectbox(
-                    f"Kies een {soort}",
+                    f"Kies een {'docent' if soort == 'leraar' else soort}",
                     [i for i, _ in opties],
                     format_func=dict(opties).get,
                     key=f"keuze_{soort}",
                 )
-                st.table(rooster_stijl(data, resultaat.toewijzingen, soort, id_))
+                st.html(rooster_html(data, resultaat.toewijzingen, soort, id_))

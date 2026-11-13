@@ -5,9 +5,10 @@ import streamlit as st
 from src import beheer, service
 from src.db import OpslaanFout
 from src.models import DAGEN
-from src.ui import zijbalk
+from src.ui import vereis_recht, zijbalk
 
 st.set_page_config(page_title="Gegevens", layout="wide")
+vereis_recht("gegevens")
 pad = zijbalk()
 
 st.title("Gegevens")

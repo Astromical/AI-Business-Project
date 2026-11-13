@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from src.models import DAGEN, Lesuur, Toewijzing
+from src.models import DAGEN, Gebruiker, Lesuur, Toewijzing
 
 SCHEMA_PAD = Path(__file__).resolve().parent.parent / "data" / "schema.sql"
 
@@ -30,6 +30,8 @@ def verbind(pad: str | Path) -> sqlite3.Connection:
 def maak_schema(con: sqlite3.Connection) -> None:
     """Maak de tabellen uit data/schema.sql (bestaande tabellen blijven staan)."""
     con.executescript(SCHEMA_PAD.read_text(encoding="utf-8"))
+    with con:  # de rol beheerder bestaat niet meer: oude accounts worden roostermaker
+        con.execute("UPDATE gebruiker SET rol = 'roostermaker' WHERE rol = 'beheerder'")
 
 
 def _tijdslot_rijen(uren_per_dag: dict[str, int]) -> list[tuple[str, int]]:
@@ -131,6 +133,26 @@ def _vertaal(fout: sqlite3.IntegrityError) -> str:
     return f"De wijziging is niet toegestaan: {tekst}"
 
 
+def _upsert_sql(tabel: str) -> str:
+    """De upsert voor een tabel uit de vaste lijst."""
+    kolommen, sleutel = TABEL_CONFIG[tabel]
+    overig = [k for k in kolommen if k not in sleutel]
+    actie = (
+        "DO UPDATE SET " + ", ".join(f"{k} = excluded.{k}" for k in overig)
+        if overig
+        else "DO NOTHING"
+    )
+    return (
+        f"INSERT INTO {tabel} ({', '.join(kolommen)}) VALUES ({', '.join('?' * len(kolommen))}) "
+        f"ON CONFLICT ({', '.join(sleutel)}) {actie}"
+    )
+
+
+def _waarden(tabel: str, rijen: list[dict]) -> list[tuple]:
+    """De rijen als tuples in de kolomvolgorde van de tabel."""
+    return [tuple(rij[k] for k in TABEL_CONFIG[tabel][0]) for rij in rijen]
+
+
 def sla_tabel_op(
     con: sqlite3.Connection,
     tabel: str,
@@ -145,21 +167,129 @@ def sla_tabel_op(
     """
     if tabel not in TABEL_CONFIG:
         raise ValueError(f"Onbekende tabel: {tabel}")
-    kolommen, sleutel = TABEL_CONFIG[tabel]
-    overig = [k for k in kolommen if k not in sleutel]
-    actie = (
-        "DO UPDATE SET " + ", ".join(f"{k} = excluded.{k}" for k in overig)
-        if overig
-        else "DO NOTHING"
-    )
-    upsert = (
-        f"INSERT INTO {tabel} ({', '.join(kolommen)}) VALUES ({', '.join('?' * len(kolommen))}) "
-        f"ON CONFLICT ({', '.join(sleutel)}) {actie}"
-    )
+    sleutel = TABEL_CONFIG[tabel][1]
     wis = f"DELETE FROM {tabel} WHERE " + " AND ".join(f"{k} = ?" for k in sleutel)
     try:
         with con:
             con.executemany(wis, verwijder)
-            con.executemany(upsert, [tuple(rij[k] for k in kolommen) for rij in rijen])
+            con.executemany(_upsert_sql(tabel), _waarden(tabel, rijen))
     except sqlite3.IntegrityError as fout:
         raise OpslaanFout(_vertaal(fout)) from fout
+
+
+def voeg_basis_toe(
+    con: sqlite3.Connection, tijdslots: list[tuple[str, int]], lokalen: list[dict]
+) -> None:
+    """Voeg ontbrekende tijdslots en lokalen toe; bestaande rijen blijven ongemoeid."""
+    with con:
+        con.executemany("INSERT OR IGNORE INTO tijdslot (dag, uur) VALUES (?, ?)", tijdslots)
+        con.executemany(_upsert_sql("lokaal"), _waarden("lokaal", lokalen))
+
+
+def importeer_lessen(
+    con: sqlite3.Connection, leraren: list[dict], lessen: list[dict]
+) -> None:
+    """Schrijf nieuwe leraren en lessen in één transactie: alles of niets."""
+    try:
+        with con:
+            con.executemany(_upsert_sql("leraar"), _waarden("leraar", leraren))
+            con.executemany(_upsert_sql("les"), _waarden("les", lessen))
+    except sqlite3.IntegrityError as fout:
+        raise OpslaanFout(_vertaal(fout)) from fout
+
+
+def heeft_gebruikers(con: sqlite3.Connection) -> bool:
+    """Bestaat er minstens één account?"""
+    return con.execute("SELECT EXISTS (SELECT 1 FROM gebruiker)").fetchone()[0] == 1
+
+
+def lees_gebruiker(con: sqlite3.Connection, naam: str) -> Gebruiker | None:
+    """Het account met deze naam, zonder wachtwoord."""
+    rij = con.execute(
+        "SELECT naam, rol, leraar_id FROM gebruiker WHERE naam = ?", (naam,)
+    ).fetchone()
+    return Gebruiker(*rij) if rij else None
+
+
+def lees_gebruikers(con: sqlite3.Connection) -> list[Gebruiker]:
+    """Alle accounts, zonder wachtwoorden."""
+    rijen = con.execute("SELECT naam, rol, leraar_id FROM gebruiker ORDER BY naam")
+    return [Gebruiker(*rij) for rij in rijen]
+
+
+def lees_wachtwoord_hash(con: sqlite3.Connection, naam: str) -> str | None:
+    """De opgeslagen wachtwoordhash, of None als het account niet bestaat."""
+    rij = con.execute("SELECT wachtwoord_hash FROM gebruiker WHERE naam = ?", (naam,)).fetchone()
+    return rij[0] if rij else None
+
+
+def voeg_gebruiker_toe(
+    con: sqlite3.Connection, gebruiker: Gebruiker, wachtwoord_hash: str
+) -> None:
+    """Maak een account aan."""
+    try:
+        with con:
+            con.execute(
+                "INSERT INTO gebruiker (naam, wachtwoord_hash, rol, leraar_id) VALUES (?, ?, ?, ?)",
+                (gebruiker.naam, wachtwoord_hash, gebruiker.rol, gebruiker.leraar_id),
+            )
+    except sqlite3.IntegrityError as fout:
+        raise OpslaanFout(_vertaal(fout)) from fout
+
+
+def voeg_gebruikers_toe(con: sqlite3.Connection, nieuw: list[tuple[Gebruiker, str]]) -> None:
+    """Maak meerdere accounts aan in één transactie: allemaal of geen."""
+    try:
+        with con:
+            con.executemany(
+                "INSERT INTO gebruiker (naam, wachtwoord_hash, rol, leraar_id) VALUES (?, ?, ?, ?)",
+                [(g.naam, wachtwoord_hash, g.rol, g.leraar_id) for g, wachtwoord_hash in nieuw],
+            )
+    except sqlite3.IntegrityError as fout:
+        raise OpslaanFout(_vertaal(fout)) from fout
+
+
+def voeg_eerste_roostermaker_toe(con: sqlite3.Connection, naam: str, wachtwoord_hash: str) -> bool:
+    """Maak in één opdracht de roostermaker aan, alleen als er nog geen enkel account is."""
+    with con:
+        cursor = con.execute(
+            """INSERT INTO gebruiker (naam, wachtwoord_hash, rol)
+               SELECT ?, ?, 'roostermaker' WHERE NOT EXISTS (SELECT 1 FROM gebruiker)""",
+            (naam, wachtwoord_hash),
+        )
+    return cursor.rowcount == 1
+
+
+_NOG_EEN_ROOSTERMAKER = "EXISTS (SELECT 1 FROM gebruiker AS g WHERE g.rol = 'roostermaker' AND g.naam <> ?)"
+
+
+def wijzig_gebruiker(con: sqlite3.Connection, gebruiker: Gebruiker) -> None:
+    """Wijzig rol en leraar; de laatste roostermaker blijft roostermaker."""
+    try:
+        with con:
+            cursor = con.execute(
+                f"""UPDATE gebruiker SET rol = ?, leraar_id = ?
+                    WHERE naam = ? AND (rol <> 'roostermaker' OR ? = 'roostermaker' OR {_NOG_EEN_ROOSTERMAKER})""",
+                (gebruiker.rol, gebruiker.leraar_id, gebruiker.naam, gebruiker.rol, gebruiker.naam),
+            )
+    except sqlite3.IntegrityError as fout:
+        raise OpslaanFout(_vertaal(fout)) from fout
+    if cursor.rowcount == 0:
+        raise OpslaanFout("Er moet minstens één roostermaker overblijven.")
+
+
+def wijzig_wachtwoord(con: sqlite3.Connection, naam: str, wachtwoord_hash: str) -> None:
+    """Vervang het wachtwoord van een account."""
+    with con:
+        con.execute("UPDATE gebruiker SET wachtwoord_hash = ? WHERE naam = ?", (wachtwoord_hash, naam))
+
+
+def verwijder_gebruiker(con: sqlite3.Connection, naam: str) -> None:
+    """Verwijder een account; de laatste roostermaker blijft staan."""
+    with con:
+        cursor = con.execute(
+            f"DELETE FROM gebruiker WHERE naam = ? AND (rol <> 'roostermaker' OR {_NOG_EEN_ROOSTERMAKER})",
+            (naam, naam),
+        )
+    if cursor.rowcount == 0:
+        raise OpslaanFout("Er moet minstens één roostermaker overblijven.")
