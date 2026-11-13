@@ -8,7 +8,7 @@ import streamlit as st
 from streamlit.errors import StreamlitPageNotFoundError
 
 from src import service
-from src.auth import Recht, mag
+from src.auth import MINIMALE_LENGTE, Recht, mag
 from src.config import laad_instellingen
 from src.db import OpslaanFout
 from src.models import Gebruiker, Instellingen
@@ -126,41 +126,66 @@ def lege_start(demodata: bool) -> None:
 
 
 def inlogscherm() -> None:
-    """Toon het inlogformulier, of het aanmaken van de eerste roostermaker."""
+    """Toon het inlogformulier, of het aanmaken van het eerste account; smal en in het midden."""
     pad = database_pad()
-    if not service.heeft_gebruikers(pad):
-        _eerste_roostermaker(pad)
-        return
+    with st.columns([1, 2, 1])[1]:
+        if service.heeft_gebruikers(pad):
+            _inloggen(pad)
+        else:
+            _eerste_roostermaker(pad)
+
+
+def _log_in_als(gebruiker: Gebruiker) -> None:
+    """Begin een nieuwe sessie voor deze gebruiker."""
+    _vergeet_sessie()
+    st.session_state["gebruiker"] = gebruiker.naam
+    st.rerun()
+
+
+def _inloggen(pad: str) -> None:
+    """Het gewone inlogscherm."""
+    st.caption("SCHOOLROOSTER")
     st.title("Inloggen")
+    st.write("Welkom terug. Log in met je gebruikersnaam en wachtwoord.")
     with st.form("inloggen"):
         naam = st.text_input("Gebruikersnaam")
         wachtwoord = st.text_input("Wachtwoord", type="password")
-        verstuurd = st.form_submit_button("Inloggen")
+        verstuurd = st.form_submit_button("Inloggen", type="primary", width="stretch")
+    st.caption("Wachtwoord vergeten? Vraag een roostermaker om een nieuw wachtwoord in te stellen.")
     if verstuurd:
         gebruiker = service.log_in(pad, naam, wachtwoord)
         if gebruiker is None:
             st.error("Gebruikersnaam of wachtwoord klopt niet.")
         else:
-            _vergeet_sessie()
-            st.session_state["gebruiker"] = gebruiker.naam
-            st.rerun()
+            _log_in_als(gebruiker)
 
 
 def _eerste_roostermaker(pad: str) -> None:
-    """Formulier voor het allereerste account."""
-    st.title("Eerste roostermaker aanmaken")
-    st.write("Er bestaat nog geen account. Maak eerst een roostermaker aan.")
+    """Het allereerste account aanmaken; daarna ben je meteen ingelogd."""
+    st.caption("SCHOOLROOSTER · EERSTE START")
+    st.title("Account aanmaken")
+    st.write(
+        "Er is nog geen enkel account. Het account dat je nu maakt, wordt **roostermaker**: "
+        "je voert daarna de gegevens in, berekent roosters en maakt accounts voor leraren."
+    )
     with st.form("eerste_roostermaker"):
-        naam = st.text_input("Gebruikersnaam")
-        wachtwoord = st.text_input("Wachtwoord", type="password")
-        verstuurd = st.form_submit_button("Roostermaker aanmaken")
-    if verstuurd:
-        try:
-            service.maak_eerste_roostermaker(pad, naam, wachtwoord)
-        except OpslaanFout as fout:
-            st.error(f"Niet aangemaakt: {fout}")
-        else:
-            st.rerun()
+        naam = st.text_input("Kies een gebruikersnaam")
+        wachtwoord = st.text_input(
+            "Kies een wachtwoord", type="password", help=f"Minstens {MINIMALE_LENGTE} tekens."
+        )
+        herhaal = st.text_input("Herhaal het wachtwoord", type="password")
+        verstuurd = st.form_submit_button("Account aanmaken", type="primary", width="stretch")
+    if not verstuurd:
+        return
+    if wachtwoord != herhaal:
+        st.error("De twee wachtwoorden zijn niet gelijk.")
+        return
+    try:
+        service.maak_eerste_roostermaker(pad, naam, wachtwoord)
+    except OpslaanFout as fout:
+        st.error(f"Niet aangemaakt: {fout}")
+        return
+    _log_in_als(service.log_in(pad, naam, wachtwoord))
 
 
 # variant -> (naam, uitleg) voor de keuze in de zijbalk

@@ -31,9 +31,11 @@ def _app(pad):
     return at
 
 
-def _vul_formulier_in(at, naam, wachtwoord, knop):
+def _vul_formulier_in(at, naam, wachtwoord, knop, herhaal=None):
     at.text_input[0].set_value(naam)
     at.text_input[1].set_value(wachtwoord)
+    if herhaal is not None:  # alleen bij het aanmaken van het eerste account
+        at.text_input[2].set_value(herhaal)
     return next(b for b in at.button if b.label == knop).click().run()
 
 
@@ -296,19 +298,17 @@ def test_mijn_rooster_zonder_koppeling_of_rooster(pad):
 def test_eerste_start_maakt_een_roostermaker_en_logt_in(pad):
     at = _app(pad).run()
     assert not at.exception
-    assert at.title[0].value == "Eerste roostermaker aanmaken"
-    at = _vul_formulier_in(at, "Baas", WACHTWOORD, "Roostermaker aanmaken")
-    assert not at.exception
-    assert at.title[0].value == "Inloggen"
-    at = _vul_formulier_in(at, "baas", WACHTWOORD, "Inloggen")
-    assert not at.exception
+    assert at.title[0].value == "Account aanmaken"
+    assert len(at.text_input) == 3  # met "Herhaal het wachtwoord", anders dan inloggen
+    at = _vul_formulier_in(at, "Baas", WACHTWOORD, "Account aanmaken", herhaal=WACHTWOORD)
+    assert not at.exception  # meteen ingelogd, zonder nog eens in te loggen
     assert at.title[0].value == "Schoolrooster-solver"
     assert at.subheader[0].value == "Roostermaker"  # de rol staat linksboven
     assert not any("Uitloggen" in b.label for b in at.sidebar.button)
 
 
 def test_kort_wachtwoord_bij_eerste_roostermaker_geeft_melding(pad):
-    at = _vul_formulier_in(_app(pad).run(), "baas", "kort", "Roostermaker aanmaken")
+    at = _vul_formulier_in(_app(pad).run(), "baas", "kort", "Account aanmaken", herhaal="kort")
     assert any("minstens" in e.value for e in at.error)
     assert not service.heeft_gebruikers(pad)
 
@@ -406,3 +406,17 @@ def test_verwijderd_account_kan_niet_terug_met_een_oude_code(pad):
     at = _app(pad)
     at.query_params["sessie"] = code
     assert at.run().title[0].value == "Inloggen"
+
+
+def test_verschillende_wachtwoorden_maken_geen_account(pad):
+    at = _vul_formulier_in(_app(pad).run(), "baas", WACHTWOORD, "Account aanmaken", herhaal="iets-anders-1")
+    assert any("niet gelijk" in e.value for e in at.error)
+    assert not service.heeft_gebruikers(pad)
+
+
+def test_inlogscherm_verschilt_van_aanmaken(pad):
+    service.maak_gebruiker(pad, "an", WACHTWOORD, "roostermaker")
+    at = _app(pad).run()
+    assert at.title[0].value == "Inloggen"
+    assert len(at.text_input) == 2
+    assert [b.label for b in at.button] == ["Inloggen"]

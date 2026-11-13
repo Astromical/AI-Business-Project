@@ -747,6 +747,16 @@ Op verzoek van het team, op branch `feature/conversie`. Het rooster per klas, le
 
 **Open punten:** niet in de browser bekeken.
 
+### Inloggen en account aanmaken als aparte schermen (13 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. Beide schermen staan smal in het midden. **Inloggen** ("Welkom terug", knop Inloggen over de hele breedte, tip bij een vergeten wachtwoord) verschilt nu duidelijk van **Account aanmaken** (alleen zonder accounts): eigen uitleg, wachtwoord twee keer invullen, minimumlengte als hint, en na het aanmaken meteen ingelogd.
+
+**Bestanden:** `src/ui.py`, `tests/test_rollen.py`.
+
+**Testresultaat:** volledige suite 263 geslaagd; nieuw: `test_verschillende_wachtwoorden_maken_geen_account`, `test_inlogscherm_verschilt_van_aanmaken`.
+
+**Open punten:** geen.
+
 ## Geblokkeerd
 
 Niets.
