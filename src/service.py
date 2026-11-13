@@ -32,7 +32,7 @@ from src.models import (
     Toewijzing,
 )
 from src.seed import seed
-from src.solver import solve, verbeter_verder
+from src.solver import Voortgang, solve, verbeter_verder
 from src.uitleg import verklaar
 
 
@@ -131,14 +131,24 @@ def aantallen(data: ProbleemData) -> dict[str, int]:
     }
 
 
-def bereken(data: ProbleemData, instellingen: Instellingen | None = None) -> Berekening:
-    """Los het rooster op en controleer het onafhankelijk."""
-    resultaat = solve(data, instellingen)
+UITLEG_MAX_S = 15.0  # de uitleg bij een onoplosbaar rooster duurt in totaal hoogstens zo lang
+
+
+def bereken(
+    data: ProbleemData, instellingen: Instellingen | None = None, voortgang: Voortgang | None = None
+) -> Berekening:
+    """Los het rooster op en controleer het onafhankelijk.
+
+    Met een voortgang is de stand live te volgen en kan het rekenen gestopt worden.
+    """
+    resultaat = solve(data, instellingen, voortgang=voortgang)
     schendingen = tuple(controleer(data, resultaat.toewijzingen)) if resultaat.toewijzingen else ()
     tussenuren = sum(tel_tussenuren(data, resultaat.toewijzingen).values())
     uitleg: tuple[str, ...] = ()
     if resultaat.status == "onoplosbaar":
-        tijdslimiet = min(10.0, (instellingen or Instellingen()).tijdslimiet_s)
+        if voortgang is not None:
+            voortgang.fase = "uitleg"
+        tijdslimiet = min(UITLEG_MAX_S, max((instellingen or Instellingen()).tijdslimiet_s, 5.0))
         uitleg = verklaar(data, tijdslimiet).teksten
     zware_vakken = (instellingen or Instellingen()).zware_vakken
     tellingen = tel_per_regel(data, resultaat.toewijzingen, zware_vakken)
@@ -155,13 +165,16 @@ def kan_verder(berekening: Berekening) -> bool:
 
 
 def reken_verder(
-    data: ProbleemData, berekening: Berekening, instellingen: Instellingen | None = None
+    data: ProbleemData,
+    berekening: Berekening,
+    instellingen: Instellingen | None = None,
+    voortgang: Voortgang | None = None,
 ) -> Berekening:
     """Reken verder vanaf het rooster van een berekening; dat rooster blijft de veilige versie."""
     instellingen = instellingen or Instellingen()
     oud = berekening.resultaat.toewijzingen
     vorige = tel_straf(data, oud, instellingen.gewichten, instellingen.zware_vakken)
-    resultaat = verbeter_verder(data, oud, instellingen)
+    resultaat = verbeter_verder(data, oud, instellingen, voortgang=voortgang)
     nieuw = resultaat.toewijzingen
     return Berekening(
         resultaat,

@@ -45,8 +45,8 @@ def test_veilige_versie_blijft_als_de_solver_niets_vindt(monkeypatch):
     """Het verbeteren (tijdslimiet 10 s) mislukt bewust; waardeer (30 s) werkt gewoon."""
     echte_los_op = solver_module._los_op
 
-    def los_op(model, tijdslimiet_s):
-        solver, status = echte_los_op(model, tijdslimiet_s)
+    def los_op(model, tijdslimiet_s, *args):
+        solver, status = echte_los_op(model, tijdslimiet_s, *args)
         return solver, "geen_oplossing_binnen_tijd" if tijdslimiet_s == 10 else status
 
     monkeypatch.setattr(solver_module, "_los_op", los_op)

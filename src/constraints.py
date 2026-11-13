@@ -1,7 +1,13 @@
 """Harde en zachte regels voor het CP-SAT-model, elk als aparte functie.
 
-De variabele x[l, s, r] is 1 als lesuur l (index in data.lesuren) in tijdslot s
-(id) en lokaal r (id) staat.
+De variabele x[l, s] is 1 als lesuur l (index in data.lesuren) in tijdslot s (id)
+staat. Lokalen zitten niet in het model: lokalen van hetzelfde type zijn
+uitwisselbaar, dus het model eist alleen dat er per tijdslot en per type genoeg
+lokalen zijn (H2 en H5 samen). Na het oplossen wijst src/lokalen.py de lokalen toe.
+
+Schakelaars maken een harde regel per leraar of lokaaltype uitschakelbaar: de
+regel geldt alleen als de literal 1 is. Sleutels: ("H5", type), ("H6", leraar_id),
+("H6", leraar_id, tijdslot_id) en ("H7", leraar_id).
 """
 
 from __future__ import annotations
@@ -11,24 +17,31 @@ from typing import Callable, Hashable
 
 from ortools.sat.python import cp_model
 
-from src.models import Lesuur, ProbleemData
+from src.models import DAGEN, Lesuur, ProbleemData
 
-Variabelen = dict[tuple[int, int, str], cp_model.IntVar]
+Variabelen = dict[tuple[int, int], cp_model.IntVar]
+Schakelaars = dict[tuple[str, ...], cp_model.IntVar]
 
 
 def _groepeer(
-    x: Variabelen, sleutel: Callable[[int, int, str], Hashable]
+    x: Variabelen, sleutel: Callable[[int, int], Hashable]
 ) -> dict[Hashable, list[cp_model.IntVar]]:
-    """Verzamel de variabelen per groep, bepaald door sleutel(l, s, r)."""
+    """Verzamel de variabelen per groep, bepaald door sleutel(l, s)."""
     groepen: dict[Hashable, list[cp_model.IntVar]] = defaultdict(list)
-    for (l, s, r), var in x.items():
-        groepen[sleutel(l, s, r)].append(var)
+    for (l, s), var in x.items():
+        groepen[sleutel(l, s)].append(var)
     return groepen
+
+
+def _geldt_als(beperking: cp_model.Constraint, schakelaar: cp_model.IntVar | None) -> None:
+    """Laat een beperking alleen gelden als de schakelaar 1 is (zonder schakelaar: altijd)."""
+    if schakelaar is not None:
+        beperking.OnlyEnforceIf(schakelaar)
 
 
 def h1_elk_lesuur_een_keer(model: cp_model.CpModel, x: Variabelen, data: ProbleemData) -> None:
     """H1: elk lesuur staat precies één keer ingepland."""
-    per_lesuur = _groepeer(x, lambda l, s, r: l)
+    per_lesuur = _groepeer(x, lambda l, s: l)
     for l in range(len(data.lesuren)):
         if l in per_lesuur:
             model.AddExactlyOne(per_lesuur[l])
@@ -41,42 +54,109 @@ def toegelaten_lokalen(lesuur: Lesuur, data: ProbleemData) -> tuple[str, ...]:
     return tuple(lokaal.id for lokaal in data.lokalen if lokaal.type == lesuur.lokaaltype)
 
 
-def h6_onbeschikbaarheid(model: cp_model.CpModel, x: Variabelen, data: ProbleemData) -> None:
+def h2_h5_genoeg_lokalen(
+    model: cp_model.CpModel,
+    x: Variabelen,
+    data: ProbleemData,
+    uitgeschakeld: frozenset[str] = frozenset(),
+    schakelaars: Schakelaars | None = None,
+) -> None:
+    """H2 en H5: per tijdslot niet meer lesuren dan lokalen, en per type niet meer dan
+    lokalen van dat type.
+
+    Daarmee bestaat er altijd een toewijzing van lokalen (stelling van Hall): eerst de
+    lesuren die hun eigen type moeten krijgen, daarna de rest in de vrije lokalen.
+    Met H5 uit (helemaal of voor één type) mag zo'n lesuur in elk lokaal.
+    """
+    schakelaars = schakelaars or {}
+    per_slot = _groepeer(x, lambda l, s: s)
+    per_type_slot = _groepeer(x, lambda l, s: (data.lesuren[l].lokaaltype, s))
+    aantal: dict[str, int] = defaultdict(int)
+    for lokaal in data.lokalen:
+        aantal[lokaal.type] += 1
+    for vars_ in per_slot.values():
+        model.Add(sum(vars_) <= len(data.lokalen))
+    if "H5" in uitgeschakeld:
+        return
+    for (soort, _), vars_ in per_type_slot.items():
+        if f"H5:{soort}" not in uitgeschakeld:
+            _geldt_als(model.Add(sum(vars_) <= aantal[soort]), schakelaars.get(("H5", soort)))
+
+
+def h6_onbeschikbaarheid(
+    model: cp_model.CpModel, x: Variabelen, data: ProbleemData, schakelaars: Schakelaars | None = None
+) -> None:
     """H6: een leraar staat niet ingepland op een onbeschikbaar tijdslot."""
+    schakelaars = schakelaars or {}
     onbeschikbaar = {leraar.id: leraar.onbeschikbaar for leraar in data.leraren}
-    for (l, s, r), var in x.items():
-        if s in onbeschikbaar.get(data.lesuren[l].leraar_id, ()):
-            model.Add(var == 0)
+    for (l, s), var in x.items():
+        leraar_id = data.lesuren[l].leraar_id
+        if s in onbeschikbaar.get(leraar_id, ()):
+            schakelaar = schakelaars.get(("H6", leraar_id), schakelaars.get(("H6", leraar_id, s)))
+            _geldt_als(model.Add(var == 0), schakelaar)
 
 
-def h7_max_uren_per_dag(model: cp_model.CpModel, x: Variabelen, data: ProbleemData) -> None:
+def h7_max_uren_per_dag(
+    model: cp_model.CpModel, x: Variabelen, data: ProbleemData, schakelaars: Schakelaars | None = None
+) -> None:
     """H7: een leraar geeft per dag niet meer dan zijn maximum."""
+    schakelaars = schakelaars or {}
     leraar = [uur.leraar_id for uur in data.lesuren]
     dag = {slot.id: slot.dag for slot in data.tijdslots}
     maximum = {l.id: l.max_uren_per_dag for l in data.leraren}
-    groepen = _groepeer(x, lambda l, s, r: (leraar[l], dag[s]))
+    groepen = _groepeer(x, lambda l, s: (leraar[l], dag[s]))
     for (leraar_id, _), vars_ in groepen.items():
-        model.Add(sum(vars_) <= maximum[leraar_id])
-
-
-def h2_lokaal_een_les(model: cp_model.CpModel, x: Variabelen, data: ProbleemData) -> None:
-    """H2: een lokaal heeft per tijdslot hoogstens één les."""
-    for vars_ in _groepeer(x, lambda l, s, r: (s, r)).values():
-        model.AddAtMostOne(vars_)
+        _geldt_als(model.Add(sum(vars_) <= maximum[leraar_id]), schakelaars.get(("H7", leraar_id)))
 
 
 def h3_leraar_een_les(model: cp_model.CpModel, x: Variabelen, data: ProbleemData) -> None:
     """H3: een leraar geeft per tijdslot hoogstens één les."""
     leraar = [uur.leraar_id for uur in data.lesuren]
-    for vars_ in _groepeer(x, lambda l, s, r: (leraar[l], s)).values():
+    for vars_ in _groepeer(x, lambda l, s: (leraar[l], s)).values():
         model.AddAtMostOne(vars_)
 
 
 def h4_klas_een_les(model: cp_model.CpModel, x: Variabelen, data: ProbleemData) -> None:
     """H4: een klas heeft per tijdslot hoogstens één les."""
     klas = [uur.klas for uur in data.lesuren]
-    for vars_ in _groepeer(x, lambda l, s, r: (klas[l], s)).values():
+    for vars_ in _groepeer(x, lambda l, s: (klas[l], s)).values():
         model.AddAtMostOne(vars_)
+
+
+def slotvolgorde(data: ProbleemData) -> dict[int, int]:
+    """De plaats van elk tijdslot in de week: maandag uur 1 eerst."""
+    dagnummer = {dag: i for i, dag in enumerate(DAGEN)}
+    geordend = sorted(data.tijdslots, key=lambda s: (dagnummer.get(s.dag, len(DAGEN)), s.uur, s.id))
+    return {slot.id: i for i, slot in enumerate(geordend)}
+
+
+def volgorde_binnen_les(model: cp_model.CpModel, x: Variabelen, data: ProbleemData) -> None:
+    """Symmetrie breken: de lesuren van één les zijn uitwisselbaar, dus volgnummer n
+    staat altijd vroeger in de week dan volgnummer n + 1.
+
+    Dit sluit geen enkel rooster uit (alleen de nummering ligt vast), maar CP-SAT
+    hoeft zo niet alle gelijkwaardige nummeringen te doorzoeken.
+    """
+    positie = _posities(x, slotvolgorde(data))
+    per_les: dict[str, list[tuple[int, int]]] = defaultdict(list)
+    for l, uur in enumerate(data.lesuren):
+        per_les[uur.les_id].append((uur.volgnummer, l))
+    for uren in per_les.values():
+        volgorde = [l for _, l in sorted(uren)]
+        for eerder, later in zip(volgorde, volgorde[1:]):
+            if eerder in positie and later in positie:
+                model.Add(positie[eerder] < positie[later])
+
+
+def _posities(x: Variabelen, plaats: dict[int, int]) -> dict[int, cp_model.LinearExpr]:
+    """Per lesuur de plaats in de week van zijn tijdslot, als lineaire uitdrukking."""
+    termen: dict[int, list[tuple[int, cp_model.IntVar]]] = defaultdict(list)
+    for (l, s), var in x.items():
+        termen[l].append((plaats[s], var))
+    return {
+        l: cp_model.LinearExpr.WeightedSum([v for _, v in t], [p for p, _ in t])
+        for l, t in termen.items()
+    }
 
 
 def _reif_of(model: cp_model.CpModel, literals: list[cp_model.IntVar]) -> cp_model.IntVar:
@@ -114,7 +194,7 @@ def z3_vak_een_keer_per_dag(
     for sleutel in vak:
         totaal[sleutel] += 1
     dag = {slot.id: slot.dag for slot in data.tijdslots}
-    groepen = _groepeer(x, lambda l, s, r: (vak[l], dag[s]))
+    groepen = _groepeer(x, lambda l, s: (vak[l], dag[s]))
     straf: list[cp_model.IntVar] = []
     for ((klas, naam), d), vars_ in groepen.items():
         n_max = totaal[klas, naam]
@@ -146,7 +226,7 @@ def z4_zware_vakken_laatste_uur(
     laatste_slots = {slot.id for slot in data.tijdslots if slot.uur == laatste[slot.dag]}
     return [
         var
-        for (l, s, r), var in x.items()
+        for (l, s), var in x.items()
         if s in laatste_slots and data.lesuren[l].vak.lower() in zwaar
     ]
 
@@ -165,7 +245,7 @@ def _tussenuren(
     precies dan 1 als er echt een tussenuur is.
     """
     groep = [groep_van(uur) for uur in data.lesuren]
-    per_groep_slot = _groepeer(x, lambda l, s, r: (groep[l], s))
+    per_groep_slot = _groepeer(x, lambda l, s: (groep[l], s))
     straf: list[cp_model.IntVar] = []
     for g in groepen:
         for dag in data.dagen:

@@ -23,4 +23,7 @@ def laad_instellingen(pad: str | Path = STANDAARD_CONFIG) -> Instellingen:
         gewichten,
         float(inhoud.get("max_tijd_zoeken_s", 300)),
         tuple(str(vak) for vak in inhoud.get("zware_vakken", ())),
+        int(inhoud.get("random_seed", 0)),
+        max(int(inhoud.get("num_workers", 0)), 0),
+        bool(inhoud.get("symmetrie_breken", False)),
     )

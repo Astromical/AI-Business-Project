@@ -140,6 +140,7 @@ class Resultaat:
     strafscore: int | None = 0  # None: niet uit te rekenen (het rooster zelf is wel geldig)
     straf_per_regel: dict[str, int] = field(default_factory=dict)
     tijd_zoeken_s: float = 0.0  # tijd tot het eerste geldige rooster (fase 1)
+    gestopt: bool = False  # True als de gebruiker het rekenen heeft gestopt
 
 
 @dataclass(frozen=True)
@@ -175,6 +176,9 @@ class Instellingen:
     tijdslimiet_s geldt voor fase 2 (verbeteren) en begint pas te lopen zodra er een
     geldig rooster is. max_tijd_zoeken_s is de bovengrens voor fase 1 (zoeken).
     zware_vakken zijn de vakken die Z4 liever niet in het laatste uur ziet.
+    random_seed maakt de zoektocht herhaalbaar; num_workers is het aantal zoekdraden
+    van CP-SAT (0: zoveel als de computer processorkernen heeft). symmetrie_breken legt
+    de lesuren van één les in weekvolgorde (standaard uit: dat bleek trager).
     """
 
     tijdslimiet_s: float = 30
@@ -183,3 +187,6 @@ class Instellingen:
     )
     max_tijd_zoeken_s: float = 300
     zware_vakken: tuple[str, ...] = ()
+    random_seed: int = 0
+    num_workers: int = 0
+    symmetrie_breken: bool = False

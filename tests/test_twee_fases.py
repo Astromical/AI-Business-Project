@@ -23,7 +23,7 @@ def _een_dag_met_tussenuur() -> ProbleemData:
 def test_waardeer_telt_hetzelfde_als_de_checker():
     data = _een_dag_met_tussenuur()
     _, x, _ = bouw_model(data)
-    gepland = {(0, 1, "R1"), (1, 3, "R1")}
+    gepland = {(0, 1), (1, 3)}
     oplossing = {sleutel: int(sleutel in gepland) for sleutel in x}
     straf = waardeer(data, frozenset(), {"Z1": 10}, oplossing)
     assert straf == {"Z1": 10}
@@ -35,9 +35,9 @@ def test_rooster_uit_fase_1_blijft_als_fase_2_niets_vindt(klein_probleem, monkey
     echte_los_op = solver_module._los_op
     aanroepen = []
 
-    def los_op_met_mislukte_fase_2(model, tijdslimiet_s):
+    def los_op_met_mislukte_fase_2(model, tijdslimiet_s, *args):
         aanroepen.append(tijdslimiet_s)
-        solver, status = echte_los_op(model, tijdslimiet_s)
+        solver, status = echte_los_op(model, tijdslimiet_s, *args)
         if len(aanroepen) == 2:  # fase 2
             return solver, "geen_oplossing_binnen_tijd"
         return solver, status
@@ -57,9 +57,9 @@ def test_rooster_blijft_als_ook_de_strafpunten_niet_lukken(klein_probleem, monke
     echte_los_op = solver_module._los_op
     aanroepen = []
 
-    def los_op_alleen_fase_1(model, tijdslimiet_s):
+    def los_op_alleen_fase_1(model, tijdslimiet_s, *args):
         aanroepen.append(tijdslimiet_s)
-        solver, status = echte_los_op(model, tijdslimiet_s)
+        solver, status = echte_los_op(model, tijdslimiet_s, *args)
         return solver, status if len(aanroepen) == 1 else "geen_oplossing_binnen_tijd"
 
     monkeypatch.setattr(solver_module, "_los_op", los_op_alleen_fase_1)
@@ -76,7 +76,7 @@ def test_zonder_zachte_regel_alleen_fase_1(klein_probleem, monkeypatch):
     aanroepen = []
     echte_los_op = solver_module._los_op
     monkeypatch.setattr(
-        solver_module, "_los_op", lambda m, t: aanroepen.append(t) or echte_los_op(m, t)
+        solver_module, "_los_op", lambda m, t, *a: aanroepen.append(t) or echte_los_op(m, t, *a)
     )
     resultaat = solve(klein_probleem, Instellingen(10, {"Z1": 0}))
     assert resultaat.status in ("optimaal", "geldig")
@@ -88,7 +88,7 @@ def test_tijdslimiet_loopt_pas_na_een_geldig_rooster(klein_probleem, monkeypatch
     limieten = []
     echte_los_op = solver_module._los_op
     monkeypatch.setattr(
-        solver_module, "_los_op", lambda m, t: limieten.append(t) or echte_los_op(m, t)
+        solver_module, "_los_op", lambda m, t, *a: limieten.append(t) or echte_los_op(m, t, *a)
     )
     resultaat = solve(klein_probleem, Instellingen(7, {"Z1": 10}, max_tijd_zoeken_s=40))
     assert limieten == [40, 7]
@@ -101,7 +101,7 @@ def test_zoekgrens_bereikt_geeft_geen_rooster(monkeypatch, klein_probleem):
     monkeypatch.setattr(
         solver_module,
         "_los_op",
-        lambda m, t: (echte_los_op(m, t)[0], "geen_oplossing_binnen_tijd"),
+        lambda m, t, *a: (echte_los_op(m, t, *a)[0], "geen_oplossing_binnen_tijd"),
     )
     resultaat = solve(klein_probleem, Instellingen(10))
     assert resultaat.status == "geen_oplossing_binnen_tijd"

@@ -4,7 +4,15 @@ import streamlit as st
 
 from src import service
 from src.auth import mag
-from src.ui import ZACHTE_REGEL_NAMEN, lege_start, link_naar, vereis_recht, zijbalk_met_regels
+from src.ui import (
+    ZACHTE_REGEL_NAMEN,
+    lege_start,
+    link_naar,
+    start_rekenen,
+    vereis_recht,
+    volg_rekenen,
+    zijbalk_met_regels,
+)
 from src.views import SOORTEN, keuzes, rooster_csv, rooster_html
 
 st.set_page_config(page_title="Rooster", layout="wide")
@@ -33,8 +41,8 @@ if service.heeft_fouten(meldingen):
     link_naar("gegevens", "Gegevens aanpassen")
 
 if st.button("Rooster berekenen", disabled=service.heeft_fouten(meldingen)):
-    with st.spinner("Eerst een geldig rooster zoeken, daarna verbeteren..."):
-        st.session_state["berekening"] = service.bereken(data, instellingen)
+    start_rekenen(lambda voortgang, d=data, i=instellingen: service.bereken(d, i, voortgang))
+volg_rekenen()  # zolang er gerekend wordt: voortgang en stopknop; daarna het resultaat
 
 berekening = st.session_state.get("berekening")
 if berekening is not None and not service.is_actueel(berekening, data):
@@ -69,12 +77,16 @@ if berekening is not None:
         st.error("Er bestaat geen rooster dat aan alle harde regels voldoet.")
         for regel in berekening.uitleg:
             st.info(regel)
+    elif resultaat.status == "geen_oplossing_binnen_tijd" and resultaat.gestopt:
+        st.warning("Je hebt het rekenen gestopt voordat er een geldig rooster was.")
     elif resultaat.status == "geen_oplossing_binnen_tijd":
         st.warning(
             f"Na {instellingen.max_tijd_zoeken_s:.0f} seconden zoeken is nog geen geldig rooster "
             "gevonden. Controleer of de gegevens niet te krap zijn, of verhoog max_tijd_zoeken_s "
             "in config.toml."
         )
+    if resultaat.gestopt and resultaat.toewijzingen:
+        st.info("Je hebt het rekenen gestopt: dit is het beste rooster tot dat moment.")
     vorige = berekening.vorige_strafscore
     if berekening.bewaard:
         st.caption(
@@ -103,8 +115,11 @@ if berekening is not None:
         help="Rekent verder vanaf dit rooster, met de verbetertijd uit de zijbalk. Dit rooster "
         "blijft de veilige versie: vindt de solver niets beters, dan blijft het staan.",
     ):
-        with st.spinner(f"Verder verbeteren ({instellingen.tijdslimiet_s:.0f} s)..."):
-            st.session_state["berekening"] = service.reken_verder(data, berekening, instellingen)
+        start_rekenen(
+            lambda voortgang, d=data, b=berekening, i=instellingen: service.reken_verder(
+                d, b, i, voortgang
+            )
+        )
         st.rerun()
     if resultaat.toewijzingen:
         opslaan, download = st.columns(2)
