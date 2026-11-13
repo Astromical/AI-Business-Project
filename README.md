@@ -1,6 +1,6 @@
 # Schoolrooster-solver
 
-Prototype dat een weekrooster voor een middelbare school berekent met OR-Tools (CP-SAT), SQLite en Streamlit. Het plan staat in [docs/PLAN.md](docs/PLAN.md), de voortgang in [docs/STATUS.md](docs/STATUS.md) en een stappenplan voor de presentatie in [docs/DEMO.md](docs/DEMO.md).
+Prototype dat een weekrooster voor een middelbare school berekent met OR-Tools (CP-SAT), SQLite en Streamlit. Het plan staat in [docs/PLAN.md](docs/PLAN.md), de voortgang in [docs/STATUS.md](docs/STATUS.md), een stappenplan voor de presentatie in [docs/DEMO.md](docs/DEMO.md) en een korte testhandleiding in [docs/TESTEN.md](docs/TESTEN.md).
 
 De meegeleverde gegevens zijn **verzonnen voorbeelddata**, geen echte schooldata.
 
