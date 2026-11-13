@@ -22,7 +22,7 @@ def pad(tmp_path):
 
 
 def _pagina(naam):
-    return AppTest.from_file(str(ROOT / "pages" / naam), default_timeout=60)
+    return AppTest.from_file(str(ROOT / "paginas" / naam), default_timeout=60)
 
 
 def _app(pad):
@@ -342,7 +342,7 @@ def test_roostermaker_maakt_een_account_op_de_pagina(pad):
     assert service.log_in(pad, "nieuw", WACHTWOORD) == Gebruiker("nieuw", "leraar")
 
 
-@pytest.mark.parametrize("pagina", ["pages/1_Gegevens.py", "pages/2_Rooster.py", "pages/4_Gebruikers.py"])
+@pytest.mark.parametrize("pagina", ["paginas/1_Gegevens.py", "paginas/2_Rooster.py", "paginas/4_Gebruikers.py"])
 def test_leraar_kan_niet_naar_een_verboden_pagina_springen(pad, pagina):
     service.vul_voorbeeld(pad, "voorbeeld")
     service.maak_gebruiker(pad, "an", WACHTWOORD, "leraar")
@@ -356,7 +356,7 @@ def test_uitgelogde_bezoeker_krijgt_alleen_het_inlogscherm(pad):
     at = _app(pad).run()
     assert at.title[0].value == "Inloggen"
     with pytest.raises(ValueError, match="Could not find a navigation page"):
-        at.switch_page("pages/2_Rooster.py")
+        at.switch_page("paginas/2_Rooster.py")
 
 
 # --- ingelogd blijven na vernieuwen ---

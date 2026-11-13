@@ -757,6 +757,16 @@ Op verzoek van het team, op branch `feature/conversie`. Beide schermen staan sma
 
 **Open punten:** geen.
 
+### Map pages/ hernoemd naar paginas/ (13 november 2026)
+
+Op verzoek van het team, op branch `feature/conversie`. Bij het laden toonde Streamlit ongeveer 1,6 seconden zijn eigen menu ("app, Gegevens, Rooster, Mijn rooster, ...") omdat de pagina's in een map met de speciale naam `pages/` stonden; pas daarna nam `st.navigation` het over. Met de map `paginas/` gebeurt dat niet meer. Gemeten in Chrome op een aparte kopie: zonder login meteen het inlogscherm, ingelogd meteen het eigen menu. De instelling `client.showSidebarNavigation = false` is geprobeerd en verworpen: die verbergt ook het eigen menu.
+
+**Bestanden:** `pages/` → `paginas/`, `src/ui.py` (`PAGINAS`), `app.py` (commentaar), de paginapaden in `tests/`. `docs/PLAN.md` en `docs/SPRINTPLANNING.md` noemen nog `pages/`; die plannen zijn niet aangepast.
+
+**Testresultaat:** volledige suite 263 geslaagd.
+
+**Open punten:** geen.
+
 ## Geblokkeerd
 
 Niets.

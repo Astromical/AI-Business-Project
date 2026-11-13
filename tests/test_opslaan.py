@@ -68,7 +68,7 @@ def test_csv_heeft_juiste_kolommen_en_rijen(voorbeeld):
 def test_rooster_overleeft_herstarten_van_de_app(tmp_path):
     pad = str(tmp_path / "rooster.db")
     service.vul_voorbeeld(pad, "voorbeeld")
-    pagina = str(ROOT / "pages" / "2_Rooster.py")
+    pagina = str(ROOT / "paginas" / "2_Rooster.py")
     at = log_in_op_pagina(AppTest.from_file(pagina, default_timeout=90), pad)
     at.run()
     at = next(b for b in at.button if b.label == "Rooster berekenen").click().run()

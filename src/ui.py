@@ -18,11 +18,11 @@ STANDAARD_PAD = "data/rooster.db"
 
 # recht -> (pagina, titel). De navigatie toont alleen wat de rol mag.
 PAGINAS: dict[Recht, tuple[str, str]] = {
-    "gegevens": ("pages/1_Gegevens.py", "Gegevens"),
-    "importeren": ("pages/6_Importeren.py", "Importeren"),
-    "rooster": ("pages/2_Rooster.py", "Rooster"),
-    "eigen_rooster": ("pages/3_Mijn_rooster.py", "Mijn rooster"),
-    "accounts": ("pages/4_Gebruikers.py", "Gebruikers"),
+    "gegevens": ("paginas/1_Gegevens.py", "Gegevens"),
+    "importeren": ("paginas/6_Importeren.py", "Importeren"),
+    "rooster": ("paginas/2_Rooster.py", "Rooster"),
+    "eigen_rooster": ("paginas/3_Mijn_rooster.py", "Mijn rooster"),
+    "accounts": ("paginas/4_Gebruikers.py", "Gebruikers"),
 }
 
 # Naam van elke gebouwde zachte regel, voor de schuifregelaars en de tellingen.

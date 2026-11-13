@@ -157,7 +157,7 @@ def test_van_een_lege_database_alles_invullen_en_rooster_maken(tmp_path):
 
 
 def _pagina(pad):
-    at = AppTest.from_file(str(ROOT / "pages" / "1_Gegevens.py"), default_timeout=60)
+    at = AppTest.from_file(str(ROOT / "paginas" / "1_Gegevens.py"), default_timeout=60)
     return log_in_op_pagina(at, pad).run()
 
 

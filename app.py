@@ -48,7 +48,8 @@ def startpagina() -> None:
 st.set_page_config(page_title="Schoolrooster-solver", layout="wide")
 gebruiker = huidige_gebruiker()
 if gebruiker is None:
-    # ook nu st.navigation, anders toont Streamlit de map pages/ in de zijbalk
+    # ook nu st.navigation; de map heet paginas/ en niet pages/, anders toont Streamlit
+    # bij het laden eerst even een eigen menu met alle pagina's
     st.navigation([st.Page(inlogscherm, title="Inloggen")]).run()
 else:
     paginas = [st.Page(startpagina, title="Start", default=True)]

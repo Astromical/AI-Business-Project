@@ -340,7 +340,7 @@ def test_webuntis_json_wordt_een_geldig_rooster(con):
 
 
 def _pagina(pad, rol="roostermaker"):
-    bestand = str(ROOT / "pages" / "6_Importeren.py")
+    bestand = str(ROOT / "paginas" / "6_Importeren.py")
     return log_in_op_pagina(AppTest.from_file(bestand, default_timeout=30), pad, rol).run()
 
 

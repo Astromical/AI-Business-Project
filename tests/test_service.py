@@ -47,7 +47,7 @@ def test_leeg_maken(pad):
 
 
 def _pagina(pad):
-    at = AppTest.from_file(str(ROOT / "pages" / "2_Rooster.py"), default_timeout=90)
+    at = AppTest.from_file(str(ROOT / "paginas" / "2_Rooster.py"), default_timeout=90)
     return log_in_op_pagina(at, pad).run()
 
 
@@ -240,7 +240,7 @@ def test_dataset_is_te_kiezen_in_de_zijbalk(pad, tmp_path, monkeypatch):
     map_.mkdir()
     (map_ / "Testklas.csv").write_text("klas,vak,leraar,uren_per_week\n9Z,wiskunde,Jan,4\n")
     monkeypatch.setattr(service, "DATASETS_MAP", map_)
-    at = log_in_op_pagina(AppTest.from_file(str(ROOT / "pages" / "2_Rooster.py"), default_timeout=60), pad).run()
+    at = log_in_op_pagina(AppTest.from_file(str(ROOT / "paginas" / "2_Rooster.py"), default_timeout=60), pad).run()
     at.sidebar.selectbox(key="voorbeeld_variant").set_value("dataset:Testklas").run()
     at = next(b for b in at.sidebar.button if b.label == "Voorbeeld laden").click().run()
     assert not at.exception
