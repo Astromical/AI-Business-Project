@@ -8,7 +8,7 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 
 **Bestanden:**
 
-- nieuw: `requirements.txt`, `.gitignore`, `CLAUDE.md`, `docs/STATUS.md`, `src/__init__.py`, `tests/test_smoke.py`, `data/.gitkeep`, `pages/.gitkeep`
+- nieuw: `requirements.txt`, `.gitignore`, `CLAUDE.md`, `docs/STATUS.md`, `src/__init__.py`, `tests/test_smoke.py`, `data/.gitkeep`, `paginas/.gitkeep`
 - verplaatst: `plan.md` → `docs/PLAN.md` (met `git mv`)
 - gewijzigd: `README.md` (installatie en tests)
 
@@ -19,7 +19,7 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 
 **Open punten:**
 
-- `data/` en `pages/` hebben een lege `.gitkeep`, zodat de mappen in git staan zolang ze nog leeg zijn.
+- `data/` en `paginas/` hebben een lege `.gitkeep`, zodat de mappen in git staan zolang ze nog leeg zijn.
 - De "Open keuzes voor het team" onderaan `docs/PLAN.md` zijn nog niet afgevinkt; vooral de demo-schaal en de vrije woensdagnamiddag bepalen de voorbeelddata in S1.3.
 
 ### S1.2 · Domeinmodel en testopzet (16 oktober 2026)
@@ -157,7 +157,7 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 
 **Bestanden:**
 
-- nieuw: `app.py`, `pages/2_Rooster.py`, `src/service.py`, `src/ui.py`, `tests/test_service.py`
+- nieuw: `app.py`, `paginas/2_Rooster.py`, `src/service.py`, `src/ui.py`, `tests/test_service.py`
 
 **Testresultaat:**
 
@@ -168,7 +168,7 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 
 **Open punten:**
 
-- `src/service.py` en `src/ui.py` staan niet in de projectstructuur van PLAN.md; ze houden de pagina's dun en de logica testbaar. `src/ui.py` is de enige module met Streamlit (naast `app.py` en `pages/`).
+- `src/service.py` en `src/ui.py` staan niet in de projectstructuur van PLAN.md; ze houden de pagina's dun en de logica testbaar. `src/ui.py` is de enige module met Streamlit (naast `app.py` en `paginas/`).
 - Het pad van de database staat in de zijbalk (`st.session_state["pad"]`, standaard `data/rooster.db`).
 - "Database leegmaken" vraagt bevestiging met een vinkje; de knop is pas actief als het vinkje aan staat.
 
@@ -177,7 +177,7 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 **Bestanden:**
 
 - nieuw: `src/views.py`, `tests/test_views.py`
-- gewijzigd: `pages/2_Rooster.py` (tabs "Per klas", "Per leraar", "Per lokaal" met keuzelijst), `tests/conftest.py` (fixture `klein_rooster`), `tests/test_service.py`
+- gewijzigd: `paginas/2_Rooster.py` (tabs "Per klas", "Per leraar", "Per lokaal" met keuzelijst), `tests/conftest.py` (fixture `klein_rooster`), `tests/test_service.py`
 
 **Testresultaat:**
 
@@ -199,7 +199,7 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 **Bestanden:**
 
 - nieuw: `tests/test_z1.py`
-- gewijzigd: `src/constraints.py` (Z1 met volledig gekoppelde hulpvariabelen), `src/solver.py` (doelfunctie, `strafscore` en `straf_per_regel`, parameter `gewichten`), `src/checker.py` (`tel_tussenuren`), `src/service.py`, `pages/2_Rooster.py` (strafscore en tussenuren in de app)
+- gewijzigd: `src/constraints.py` (Z1 met volledig gekoppelde hulpvariabelen), `src/solver.py` (doelfunctie, `strafscore` en `straf_per_regel`, parameter `gewichten`), `src/checker.py` (`tel_tussenuren`), `src/service.py`, `paginas/2_Rooster.py` (strafscore en tussenuren in de app)
 
 **Testresultaat:**
 
@@ -220,7 +220,7 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 **Bestanden:**
 
 - nieuw: `config.toml`, `src/config.py`, `tests/test_config.py`
-- gewijzigd: `src/solver.py` (`solve(data, instellingen)`), `src/service.py`, `src/cli.py`, `src/ui.py` (schuifregelaars in de zijbalk), `pages/2_Rooster.py`, bestaande tests (aangepast aan de nieuwe `solve`-aanroep)
+- gewijzigd: `src/solver.py` (`solve(data, instellingen)`), `src/service.py`, `src/cli.py`, `src/ui.py` (schuifregelaars in de zijbalk), `paginas/2_Rooster.py`, bestaande tests (aangepast aan de nieuwe `solve`-aanroep)
 
 **Testresultaat:**
 
@@ -242,7 +242,7 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 **Bestanden:**
 
 - nieuw: `tests/test_opslaan.py`
-- gewijzigd: `src/db.py` (`bewaar_rooster`, `laad_rooster`), `src/views.py` (`rooster_csv`), `src/service.py` (`bewaar`, `bewaard_rooster`), `pages/2_Rooster.py` (knoppen "Opslaan in database" en "Download CSV", bewaard rooster tonen bij het openen)
+- gewijzigd: `src/db.py` (`bewaar_rooster`, `laad_rooster`), `src/views.py` (`rooster_csv`), `src/service.py` (`bewaar`, `bewaard_rooster`), `paginas/2_Rooster.py` (knoppen "Opslaan in database" en "Download CSV", bewaard rooster tonen bij het openen)
 
 **Testresultaat:**
 
@@ -261,7 +261,7 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 **Bestanden:**
 
 - nieuw: `src/uitleg.py`, `tests/test_uitleg.py`
-- gewijzigd: `src/solver.py` (H5 kan per lokaaltype uit, `uitgeschakeld={"H5:lab"}`), `src/service.py` (`Berekening.uitleg`), `pages/2_Rooster.py` (uitleg onder de foutmelding), `tests/test_service.py`
+- gewijzigd: `src/solver.py` (H5 kan per lokaaltype uit, `uitgeschakeld={"H5:lab"}`), `src/service.py` (`Berekening.uitleg`), `paginas/2_Rooster.py` (uitleg onder de foutmelding), `tests/test_service.py`
 
 **Testresultaat:**
 
@@ -285,7 +285,7 @@ Per afgewerkte sessie: datum, wat er gebouwd is, testresultaat en open punten.
 
 **Bestanden:**
 
-- nieuw: `pages/1_Gegevens.py`, `src/beheer.py`, `tests/test_beheer.py`
+- nieuw: `paginas/1_Gegevens.py`, `src/beheer.py`, `tests/test_beheer.py`
 - gewijzigd: `src/db.py` (`sla_tabel_op`, `lees_tabel`, `maak_tijdslots_opnieuw`, `OpslaanFout`)
 
 **Testresultaat:**
@@ -358,7 +358,7 @@ Gevonden bij het doorklikken door het team: `KeyError` in `rooster_csv` op de pa
 
 **Oplossing:** `Berekening` onthoudt nu op welke `ProbleemData` het rooster berekend is (`service.is_actueel`). Klopt dat niet meer met de database, dan gooit de pagina het resultaat weg en meldt ze "De gegevens zijn veranderd sinds de laatste berekening. Bereken het rooster opnieuw."
 
-**Bestanden:** `src/service.py`, `pages/2_Rooster.py`, `tests/test_service.py` (regressietest die de crash eerst reproduceerde, en een test voor `is_actueel`).
+**Bestanden:** `src/service.py`, `paginas/2_Rooster.py`, `tests/test_service.py` (regressietest die de crash eerst reproduceerde, en een test voor `is_actueel`).
 
 **Testresultaat:** `pytest`: 123 geslaagd, 0 overgeslagen.
 
@@ -372,7 +372,7 @@ Op verzoek van het team: eerst een werkbaar rooster, dan verbeteren. Aanleiding:
 - Fase 2 krijgt minstens 1 s, dus de totale oplostijd kan de limiet iets overschrijden.
 - De pagina Rooster toont "-" in plaats van 0 bij schendingen, strafscore en tussenuren als er geen rooster is.
 
-**Bestanden:** `src/solver.py`, `pages/2_Rooster.py`, `tests/test_twee_fases.py` (nieuw), `tests/test_service.py`, `README.md`.
+**Bestanden:** `src/solver.py`, `paginas/2_Rooster.py`, `tests/test_twee_fases.py` (nieuw), `tests/test_service.py`, `README.md`.
 
 **Testresultaat:** `pytest`: 128 geslaagd, 0 overgeslagen (ongeveer 2 min 45 s, door de nieuwe test op de grote variant).
 
@@ -398,7 +398,7 @@ Op verzoek van het team: de tijdslimiet geldt alleen voor het verbeteren, niet v
 - De schuif in de zijbalk heet nu "Tijd om te verbeteren (seconden)". De melding bij "geen oplossing" noemt de zoekgrens.
 - De uitleg bij een onoplosbaar rooster gebruikt per analyse-oplossing nog steeds een korte grens (10 s), ook voor het zoeken.
 
-**Bestanden:** `src/models.py`, `src/solver.py`, `src/config.py`, `config.toml`, `src/uitleg.py`, `src/cli.py`, `src/ui.py`, `pages/2_Rooster.py`, `tests/test_config.py`, `tests/test_twee_fases.py`, `README.md`, `docs/DEMO.md`.
+**Bestanden:** `src/models.py`, `src/solver.py`, `src/config.py`, `config.toml`, `src/uitleg.py`, `src/cli.py`, `src/ui.py`, `paginas/2_Rooster.py`, `tests/test_config.py`, `tests/test_twee_fases.py`, `README.md`, `docs/DEMO.md`.
 
 **Testresultaat:** `pytest`: 131 geslaagd, 0 overgeslagen (ongeveer 3 min).
 
@@ -425,7 +425,7 @@ Teamkeuzes (30 oktober 2026): zware vakken voor Z4 = alleen wiskunde; standaardg
 
 ### S4.2 · Geen tussenuren voor leraren (Z2) (30 oktober 2026)
 
-**Bestanden:** `src/constraints.py` (`z2_tussenuren_leraren`; Z1 en Z2 delen de hulpfunctie `_tussenuren`), `src/solver.py` (Z2 in `ZACHTE_REGELS`), `src/checker.py` (`tel_tussenuren_leraren`, gedeelde `_tel_gaten`, `tel_per_regel`), `src/service.py` (`Berekening.tellingen`), `src/ui.py` (`ZACHTE_REGEL_NAMEN`, schuifregelaar per regel), `pages/2_Rooster.py` (tweede rij met een telling per zachte regel), nieuw `tests/test_z2.py`.
+**Bestanden:** `src/constraints.py` (`z2_tussenuren_leraren`; Z1 en Z2 delen de hulpfunctie `_tussenuren`), `src/solver.py` (Z2 in `ZACHTE_REGELS`), `src/checker.py` (`tel_tussenuren_leraren`, gedeelde `_tel_gaten`, `tel_per_regel`), `src/service.py` (`Berekening.tellingen`), `src/ui.py` (`ZACHTE_REGEL_NAMEN`, schuifregelaar per regel), `paginas/2_Rooster.py` (tweede rij met een telling per zachte regel), nieuw `tests/test_z2.py`.
 
 **Aangepaste tests:** `tests/test_z1.py` en `tests/test_twee_fases.py` geven nu expliciet `{"Z1": 10}` mee waar ze alleen Z1 testen (met de standaardgewichten telt Z2 mee). `tests/test_service.py` zet in de zijbalktest ook Z2 op 0 voordat het strafscore 0 verwacht. De verwachtingen zelf zijn niet verzwakt.
 
@@ -453,7 +453,7 @@ Teamkeuzes (30 oktober 2026): zware vakken voor Z4 = alleen wiskunde; standaardg
 
 ### S4.4 · Zware vakken niet in het laatste uur (Z4) (30 oktober 2026)
 
-**Bestanden:** `config.toml` (`zware_vakken = ["wiskunde"]`, teamkeuze), `src/models.py` (`Instellingen.zware_vakken`, standaard leeg), `src/config.py` (leest de lijst), `src/constraints.py` (`z4_zware_vakken_laatste_uur`: de x-variabelen van zware vakken in het laatste uur van hun dag, zonder hulpvariabelen), `src/solver.py` (Z4 in `ZACHTE_REGELS`; `bouw_model`, `_verbeter` en `waardeer` geven de zware vakken door), `src/checker.py` (`tel_zware_laatste_uren`, Z4 in `tel_per_regel` en `tel_straf`), `src/service.py` en `pages/2_Rooster.py` (zware vakken mee voor de telling, ook bij een bewaard rooster), `src/ui.py` (schuifregelaar Z4 en de lijst zware vakken als tekst), `src/cli.py` (neemt de zware vakken uit `config.toml` over), nieuw `tests/test_z4.py`.
+**Bestanden:** `config.toml` (`zware_vakken = ["wiskunde"]`, teamkeuze), `src/models.py` (`Instellingen.zware_vakken`, standaard leeg), `src/config.py` (leest de lijst), `src/constraints.py` (`z4_zware_vakken_laatste_uur`: de x-variabelen van zware vakken in het laatste uur van hun dag, zonder hulpvariabelen), `src/solver.py` (Z4 in `ZACHTE_REGELS`; `bouw_model`, `_verbeter` en `waardeer` geven de zware vakken door), `src/checker.py` (`tel_zware_laatste_uren`, Z4 in `tel_per_regel` en `tel_straf`), `src/service.py` en `paginas/2_Rooster.py` (zware vakken mee voor de telling, ook bij een bewaard rooster), `src/ui.py` (schuifregelaar Z4 en de lijst zware vakken als tekst), `src/cli.py` (neemt de zware vakken uit `config.toml` over), nieuw `tests/test_z4.py`.
 
 **Keuzes:** het laatste uur is per dag het hoogste uur in de tijdslots. Vaknamen worden zonder onderscheid tussen hoofdletters en kleine letters vergeleken ("Wiskunde" telt als "wiskunde"). Het schema is niet aangepast.
 
@@ -493,8 +493,8 @@ Op verzoek van het team, buiten de stappen van PLAN.md. Inloggen staat in PLAN.m
 
 **Bestanden:**
 
-- nieuw: `src/auth.py`, `pages/3_Mijn_rooster.py`, `pages/4_Gebruikers.py`, `tests/test_rollen.py`
-- gewijzigd: `data/schema.sql` (tabel `gebruiker`), `src/models.py` (`Gebruiker`, `Rol`, `ROLLEN`), `src/db.py`, `src/service.py`, `src/ui.py`, `app.py` (`st.navigation` per rol), `pages/1_Gegevens.py`, `pages/2_Rooster.py`, `README.md`, `docs/DEMO.md`, `tests/conftest.py`, `tests/test_beheer.py`, `tests/test_opslaan.py`, `tests/test_service.py`
+- nieuw: `src/auth.py`, `paginas/3_Mijn_rooster.py`, `paginas/4_Gebruikers.py`, `tests/test_rollen.py`
+- gewijzigd: `data/schema.sql` (tabel `gebruiker`), `src/models.py` (`Gebruiker`, `Rol`, `ROLLEN`), `src/db.py`, `src/service.py`, `src/ui.py`, `app.py` (`st.navigation` per rol), `paginas/1_Gegevens.py`, `paginas/2_Rooster.py`, `README.md`, `docs/DEMO.md`, `tests/conftest.py`, `tests/test_beheer.py`, `tests/test_opslaan.py`, `tests/test_service.py`
 
 **Wat er gebouwd is:** drie rollen (beheerder, roostermaker, leraar) met een vaste rechtentabel in `src/auth.py`. Wachtwoorden met `hashlib.scrypt` uit de standaardbibliotheek, dus geen nieuw pakket. Het eerste account wordt in de app aangemaakt; er staat geen standaardwachtwoord in de code. Elke pagina controleert de rol zelf (`vereis_recht`), en de rol wordt bij elke klik opnieuw uit de database gelezen. Uitloggen wist de hele sessie behalve het databasepad.
 
@@ -532,7 +532,7 @@ Op verzoek van het team, buiten de stappen van PLAN.md, op branch `feature/conve
 
 **Wat er gebouwd is:** omzetten naar `klas, vak, leraar, uren_per_week, soort_lokaal` vanuit CSV, TSV, Excel, JSON en WebUntis-JSON, met de MCP-tools `formaat`, `bekijk_bestand`, `converteer_bestand` en `converteer_rijen`. De laatste controleert rijen die een AI-assistent uit bijvoorbeeld een PDF haalt. Uren worden uit de duur van blokken opgeteld; wat niet past, wordt gemeld.
 
-**Testresultaat:** `tests/test_conversie.py`: 35 geslaagd, met verzonnen gegevens. De MCP is getest via een echte stdio-verbinding en op één echte WebUntis-export; die export staat niet in de repo. Geen bestaand bestand onder `src/`, `pages/` of `tests/` is gewijzigd, dus de volledige suite is niet opnieuw gedraaid.
+**Testresultaat:** `tests/test_conversie.py`: 35 geslaagd, met verzonnen gegevens. De MCP is getest via een echte stdio-verbinding en op één echte WebUntis-export; die export staat niet in de repo. Geen bestaand bestand onder `src/`, `paginas/` of `tests/` is gewijzigd, dus de volledige suite is niet opnieuw gedraaid.
 
 **Open punten:**
 
@@ -544,7 +544,7 @@ Op verzoek van het team, buiten de stappen van PLAN.md, op branch `feature/conve
 
 Op verzoek van het team, op branch `feature/conversie`.
 
-**Bestanden:** nieuw: `pages/6_Importeren.py`. Gewijzigd: `app.py`, `src/auth.py` (recht `importeren` voor beheerder en roostermaker), `src/beheer.py` (`importeer`), `src/db.py` (`importeer_lessen` in één transactie; `sla_tabel_op` deelt nu de upsert), `tests/test_conversie.py`, `README.md`.
+**Bestanden:** nieuw: `paginas/6_Importeren.py`. Gewijzigd: `app.py`, `src/auth.py` (recht `importeren` voor beheerder en roostermaker), `src/beheer.py` (`importeer`), `src/db.py` (`importeer_lessen` in één transactie; `sla_tabel_op` deelt nu de upsert), `tests/test_conversie.py`, `README.md`.
 
 **Wat er gebouwd is:** bestand kiezen, voorbeeld en meldingen bekijken, en pas daarna toevoegen. Een onvolledige omzetting moet eerst bevestigd worden. Opnieuw importeren verdubbelt niets.
 
@@ -583,7 +583,7 @@ Op verzoek van het team, buiten de stappen van PLAN.md: als een berekend rooster
 - `service.kan_verder` en `service.reken_verder` (onthoudt de vorige strafscore, berekend met de checker). Pagina Rooster: knop "Verder verbeteren" zolang het rooster geldig maar niet `optimaal` is, ook voor een bewaard rooster, met een melding "van X naar Y" of "geen beter rooster gevonden".
 - **Gevonden fout in fase 2:** de hint bevatte alleen de x-variabelen ("solution hint is incomplete"), en op de grote variant ging de volledige presolve met alle 30 s lopen ("Stopped after presolve"). Fase 2 vond daar dus nooit iets en gaf altijd het rooster uit fase 1 terug (strafscore 2662 in de meting van S4.5). Opgelost met een volledige hint (`_vast_rooster` rekent alle hulpvariabelen voor het startrooster uit, `_zet_hint`) en een lichte presolve in `_los_op` (`max_presolve_iterations = 1`, geen probing, geen symmetrie).
 
-**Bestanden:** `src/solver.py`, `src/service.py`, `pages/2_Rooster.py`, nieuw `tests/test_verder_rekenen.py`, `README.md`, `docs/DEMO.md`.
+**Bestanden:** `src/solver.py`, `src/service.py`, `paginas/2_Rooster.py`, nieuw `tests/test_verder_rekenen.py`, `README.md`, `docs/DEMO.md`.
 
 **Testresultaat:** `pytest`: 161 geslaagd, 0 overgeslagen (ongeveer 4 min).
 
@@ -617,7 +617,7 @@ Op verzoek van het team, op branch `feature/conversie`. Dit lost het open punt "
 
 Op verzoek van het team, op branch `feature/conversie`: alleen de UI duidelijker maken, verder niets veranderen.
 
-**Bestanden:** `app.py`, `src/ui.py`, `pages/2_Rooster.py`, `pages/6_Importeren.py`, `tests/test_service.py`, `tests/test_conversie.py`.
+**Bestanden:** `app.py`, `src/ui.py`, `paginas/2_Rooster.py`, `paginas/6_Importeren.py`, `tests/test_service.py`, `tests/test_conversie.py`.
 
 **Wat er veranderd is:**
 
@@ -637,7 +637,7 @@ Op verzoek van het team, op branch `feature/conversie`: alleen de UI duidelijker
 
 Teamkeuze, op branch `feature/conversie`: een beheerder valt buiten de scope van het project. Er blijven twee rollen over. De roostermaker neemt alles van de beheerder over: accounts, voorbeelddata, database leegmaken en het databasepad.
 
-**Bestanden:** `src/models.py`, `src/auth.py`, `src/db.py`, `src/service.py`, `src/ui.py`, `pages/3_Mijn_rooster.py`, `data/schema.sql`, `README.md`, `tests/test_rollen.py`, `tests/test_service.py`, `tests/test_conversie.py`.
+**Bestanden:** `src/models.py`, `src/auth.py`, `src/db.py`, `src/service.py`, `src/ui.py`, `paginas/3_Mijn_rooster.py`, `data/schema.sql`, `README.md`, `tests/test_rollen.py`, `tests/test_service.py`, `tests/test_conversie.py`.
 
 **Wat er veranderd is:**
 
@@ -704,7 +704,7 @@ Op verzoek van het team, op branch `feature/conversie`. De echte WebUntis-JSON v
 
 Op verzoek van het team, op branch `feature/conversie`. De verbetertijd en de gewichten van de zachte regels Z1-Z4 staan niet meer als losse groep "Instellingen" in de zijbalk. Op de pagina Rooster staan ze nu bovenaan in het blok **Geavanceerd**, boven de database. Op de andere pagina's bevat dat blok alleen de database.
 
-**Bestanden:** `src/ui.py` (`zijbalk_met_regels` vervangt `instellingen_zijbalk`), `pages/2_Rooster.py`, `README.md`, `tests/test_service.py`.
+**Bestanden:** `src/ui.py` (`zijbalk_met_regels` vervangt `instellingen_zijbalk`), `paginas/2_Rooster.py`, `README.md`, `tests/test_service.py`.
 
 **Testresultaat:** volledige suite 259 geslaagd; nieuw: `test_regels_staan_in_het_blok_geavanceerd`.
 
@@ -714,7 +714,7 @@ Op verzoek van het team, op branch `feature/conversie`. De verbetertijd en de ge
 
 Op verzoek van het team, op branch `feature/conversie`.
 
-**Bestanden:** `src/ui.py` (`lege_start`), `app.py`, `pages/2_Rooster.py`, `tests/test_service.py`.
+**Bestanden:** `src/ui.py` (`lege_start`), `app.py`, `paginas/2_Rooster.py`, `tests/test_service.py`.
 
 **Wat er veranderd is:**
 
@@ -759,7 +759,7 @@ Teamkeuze, op branch `feature/conversie`: de pagina Importeren zet CSV, Excel, J
 
 Op verzoek van het team, op branch `feature/conversie`. Lokalen die de import of een dataset zelf aanmaakt, heetten "Lokaal 1 (regulier, automatisch)" met id `AUTO-REGULIER-1`. Nu heten ze "Lokaal 1", "Labo 1" of "Sporthal 1" (id `LOKAAL-1`, ...). De melding na het importeren zegt "lokalen" in plaats van "automatische lokalen". In `data/rooster.db` zijn de twee bestaande lokalen hernoemd.
 
-**Bestanden:** `src/beheer.py` (`LOKAALNAAM`), `pages/6_Importeren.py`, `README.md`.
+**Bestanden:** `src/beheer.py` (`LOKAALNAAM`), `paginas/6_Importeren.py`, `README.md`.
 
 **Testresultaat:** volledige suite 260 geslaagd.
 
@@ -769,7 +769,7 @@ Op verzoek van het team, op branch `feature/conversie`. Lokalen die de import of
 
 Op verzoek van het team, op branch `feature/conversie`. Het rooster per klas, leraar en lokaal (en Mijn rooster) is geen platte tabel meer maar een HTML-raster: per les een blok in de kleur van het vak, met het vak vet en daaronder op aparte regels de twee andere gegevens (per klas: leraar en lokaal). Lege uren zijn lichte vakjes, dagen staan met een hoofdletter en de uren als "Uur 1". Op een smal scherm scrolt het raster horizontaal. Namen worden ge-escaped.
 
-**Bestanden:** `src/views.py` (`rooster_html` vervangt `rooster_stijl`), `pages/2_Rooster.py`, `pages/3_Mijn_rooster.py`, `tests/test_views.py`, `tests/test_service.py`, `tests/test_rollen.py`, `tests/test_opslaan.py`.
+**Bestanden:** `src/views.py` (`rooster_html` vervangt `rooster_stijl`), `paginas/2_Rooster.py`, `paginas/3_Mijn_rooster.py`, `tests/test_views.py`, `tests/test_service.py`, `tests/test_rollen.py`, `tests/test_opslaan.py`.
 
 **Testresultaat:** volledige suite 261 geslaagd.
 
@@ -837,6 +837,22 @@ Op verzoek van het team (reviewpunten 6 tot en met 11).
 **Testresultaat:** volledige suite 294 geslaagd in 96 s (was 281 in ongeveer 6 minuten); nieuw: `tests/test_prestaties.py` (13 tests).
 
 **Open punten:** de stopknop heeft geen Streamlit-test (die kan niet klikken terwijl er gerekend wordt); de solverkant wel. Tijdens de uitleg werkt stoppen niet (die duurt hoogstens 15 s). Een lopende berekening rekent door als je naar een andere pagina gaat; bij terugkomen zie je de voortgang weer.
+
+### Feedback deel 3: workflow, UI en documentatie (27 november 2026)
+
+Op branch `feedback/workflow-ui`, volgens `TODO_3_WORKFLOW_UI.md`. Keuzes van het team: publicatie met twee statussen (concept en gepubliceerd) en overal de term "leraar". De voorgestelde stap Goedgekeurd is weggelaten, omdat alleen de roostermaker roosters beheert en dan zijn eigen werk zou goedkeuren.
+
+- **Publicatiestatus (3.1):** nieuwe tabellen `gepubliceerd` en `rooster_status`. Opslaan maakt een concept in `ingepland`. Onderaan de pagina Rooster staan de stappen en alleen de knop voor de volgende stap; bij een gepubliceerd rooster is er geen knop. Publiceren kopieert het rooster in één transactie naar `gepubliceerd`. Mijn rooster leest alleen `gepubliceerd`, dus een nieuw concept laat de vorige gepubliceerde versie staan. Een oude database met een bewaard rooster wordt bij het openen meteen gepubliceerd.
+- **Zware vakken in de app (3.2):** tabel `instelling`; kiezen op de pagina Gegevens. Zolang er niets bewaard is, geldt `config.toml`. Alleen de bron is veranderd, niet hoe de solver de lijst gebruikt.
+- **Terminologie (3.3):** "Docent(en)" wordt overal "Leraar/Leraren": rol linksboven, metric, tab "Per leraar", Z2 "Tussenuren leraren", Mijn rooster, Rondleiding en TESTEN.md. De herkenning van de kolomnaam "docent" bij importeren blijft.
+- **Onboarding leraren (3.4):** de startpagina legt uit wat een leraar ziet en hoe het wachtwoord gewijzigd wordt (via de roostermaker, tot deel 1 zelf wijzigen toevoegt).
+- **Documentatie (3.5):** `pages/` is `paginas/` in de oudere blokken van dit bestand; `CLAUDE.md` noemde `pages/` niet. `docent123` blijft in README en Rondleiding tot deel 1 (taak 1.1) gemerged is.
+
+**Bestanden:** `data/schema.sql`, `src/db.py`, `src/service.py`, `src/ui.py`, `app.py`, `paginas/1_Gegevens.py`, `paginas/2_Rooster.py`, `paginas/3_Mijn_rooster.py`, `README.md`, `RondleidingVoorGebruikers.md`, `docs/TESTEN.md`, `docs/STATUS.md`, nieuw `tests/test_publicatie.py` en `tests/test_zware_vakken_ui.py`; aangepast `tests/test_rollen.py` (rooster eerst publiceren, tekst "leraar") en `tests/test_service.py` (rol "Leraar", uitleg op de startpagina).
+
+**Testresultaat:** de tests zonder OR-Tools (publicatie, zware vakken, loader, models, views) slagen: 42 geslaagd. De volledige suite moet nog op een machine met OR-Tools en Streamlit draaien; verwacht 309 tests.
+
+**Open punten:** `src/cli.py` gebruikt voor Z4 nog alleen `config.toml`. Na deel 1 de wachtwoordtekst op de startpagina en `docent123` in de documentatie aanpassen.
 
 ## Geblokkeerd
 

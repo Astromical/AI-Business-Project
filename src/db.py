@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
+from typing import Literal
 
 from src.models import DAGEN, Gebruiker, Lesuur, Toewijzing
 
@@ -11,6 +13,8 @@ SCHEMA_PAD = Path(__file__).resolve().parent.parent / "data" / "schema.sql"
 
 # Vaste tabelnamen, in een volgorde die foreign keys respecteert bij wissen.
 TABELLEN_WISVOLGORDE: tuple[str, ...] = (
+    "rooster_status",
+    "gepubliceerd",
     "ingepland",
     "onbeschikbaar",
     "les",
@@ -27,11 +31,20 @@ def verbind(pad: str | Path) -> sqlite3.Connection:
     return con
 
 
+def _heeft_tabel(con: sqlite3.Connection, naam: str) -> bool:
+    """Bestaat deze tabel al in de database?"""
+    sql = "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)"
+    return con.execute(sql, (naam,)).fetchone()[0] == 1
+
+
 def maak_schema(con: sqlite3.Connection) -> None:
     """Maak de tabellen uit data/schema.sql (bestaande tabellen blijven staan)."""
+    oude_database = _heeft_tabel(con, "ingepland") and not _heeft_tabel(con, "rooster_status")
     con.executescript(SCHEMA_PAD.read_text(encoding="utf-8"))
     with con:  # de rol beheerder bestaat niet meer: oude accounts worden roostermaker
         con.execute("UPDATE gebruiker SET rol = 'roostermaker' WHERE rol = 'beheerder'")
+    if oude_database and laad_rooster(con):
+        publiceer(con)  # vóór de publicatiestatus zagen leraren elk bewaard rooster: dat blijft zo
 
 
 def _tijdslot_rijen(uren_per_dag: dict[str, int]) -> list[tuple[str, int]]:
@@ -53,7 +66,8 @@ def maak_tijdslots_opnieuw(con: sqlite3.Connection, uren_per_dag: dict[str, int]
     """Vervang alle tijdslots; dit wist ook de onbeschikbaarheid en het bewaarde rooster."""
     rijen = _tijdslot_rijen(uren_per_dag)
     with con:  # één transactie
-        con.execute("DELETE FROM ingepland")  # geen cascade op tijdslot, dus eerst leegmaken
+        for tabel in ("rooster_status", "gepubliceerd", "ingepland"):  # geen cascade op tijdslot
+            con.execute(f"DELETE FROM {tabel}")  # vaste namen, geen invoer
         con.execute("DELETE FROM tijdslot")  # onbeschikbaar verdwijnt via ON DELETE CASCADE
         con.executemany("INSERT INTO tijdslot (dag, uur) VALUES (?, ?)", rijen)
 
@@ -65,8 +79,14 @@ def leeg_database(con: sqlite3.Connection) -> None:
             con.execute(f"DELETE FROM {tabel}")  # vaste namen, geen invoer
 
 
+RoosterStatus = Literal["concept", "gepubliceerd"]
+
+
 def bewaar_rooster(con: sqlite3.Connection, toewijzingen: tuple[Toewijzing, ...]) -> None:
-    """Vervang het bewaarde rooster (tabel ingepland) door deze toewijzingen."""
+    """Vervang het bewaarde rooster (tabel ingepland) door deze toewijzingen, als concept.
+
+    Het gepubliceerde rooster, dat leraren zien, blijft ongewijzigd.
+    """
     rijen = [
         (t.lesuur.les_id, t.lesuur.volgnummer, t.tijdslot_id, t.lokaal_id)
         for t in toewijzingen
@@ -74,17 +94,79 @@ def bewaar_rooster(con: sqlite3.Connection, toewijzingen: tuple[Toewijzing, ...]
     with con:  # één transactie: bij een fout blijft het oude rooster staan
         con.execute("DELETE FROM ingepland")
         con.executemany("INSERT INTO ingepland VALUES (?, ?, ?, ?)", rijen)
+        _zet_status(con, "concept")
+
+
+def _laad(con: sqlite3.Connection, tabel: Literal["ingepland", "gepubliceerd"]) -> tuple[Toewijzing, ...]:
+    """Lees een rooster uit een van de twee vaste roostertabellen."""
+    rijen = con.execute(
+        f"""SELECT i.les_id, i.volgnummer, l.vak, l.klas, l.leraar_id, l.lokaaltype,
+                  i.tijdslot_id, i.lokaal_id
+           FROM {tabel} i JOIN les l ON l.id = i.les_id
+           ORDER BY i.les_id, i.volgnummer"""  # vaste tabelnaam, geen invoer
+    )
+    return tuple(Toewijzing(Lesuur(*rij[:6]), rij[6], rij[7]) for rij in rijen)
 
 
 def laad_rooster(con: sqlite3.Connection) -> tuple[Toewijzing, ...]:
-    """Lees het bewaarde rooster; leeg als er geen is."""
-    rijen = con.execute(
-        """SELECT i.les_id, i.volgnummer, l.vak, l.klas, l.leraar_id, l.lokaaltype,
-                  i.tijdslot_id, i.lokaal_id
-           FROM ingepland i JOIN les l ON l.id = i.les_id
-           ORDER BY i.les_id, i.volgnummer"""
+    """Lees het bewaarde rooster van de roostermaker; leeg als er geen is."""
+    return _laad(con, "ingepland")
+
+
+def laad_gepubliceerd_rooster(con: sqlite3.Connection) -> tuple[Toewijzing, ...]:
+    """Lees het gepubliceerde rooster, dat leraren zien; leeg als er geen is."""
+    return _laad(con, "gepubliceerd")
+
+
+def _zet_status(con: sqlite3.Connection, status: RoosterStatus) -> None:
+    """Zet de status van het bewaarde rooster (binnen een lopende transactie)."""
+    con.execute(
+        "INSERT INTO rooster_status (id, status) VALUES (1, ?) "
+        "ON CONFLICT (id) DO UPDATE SET status = excluded.status",
+        (status,),
     )
-    return tuple(Toewijzing(Lesuur(*rij[:6]), rij[6], rij[7]) for rij in rijen)
+
+
+def lees_roosterstatus(con: sqlite3.Connection) -> RoosterStatus | None:
+    """De status van het bewaarde rooster, of None als er geen rooster bewaard is."""
+    if not con.execute("SELECT EXISTS (SELECT 1 FROM ingepland)").fetchone()[0]:
+        return None
+    rij = con.execute("SELECT status FROM rooster_status WHERE id = 1").fetchone()
+    return "gepubliceerd" if rij and rij[0] == "gepubliceerd" else "concept"
+
+
+def publiceer(con: sqlite3.Connection) -> None:
+    """Maak het concept zichtbaar voor leraren; het vorige gepubliceerde rooster verdwijnt."""
+    if lees_roosterstatus(con) != "concept":
+        raise OpslaanFout("Sla eerst een nieuw rooster op; alleen een concept kan gepubliceerd worden.")
+    with con:  # één transactie: leraren zien nooit een half rooster
+        con.execute("DELETE FROM gepubliceerd")
+        con.execute("INSERT INTO gepubliceerd SELECT * FROM ingepland")
+        _zet_status(con, "gepubliceerd")
+
+
+ZWARE_VAKKEN = "zware_vakken"  # sleutel in de tabel instelling
+
+
+def lees_zware_vakken(con: sqlite3.Connection) -> tuple[str, ...] | None:
+    """De zware vakken uit de app, of None als ze daar nog nooit ingesteld zijn."""
+    rij = con.execute("SELECT waarde FROM instelling WHERE sleutel = ?", (ZWARE_VAKKEN,)).fetchone()
+    return tuple(json.loads(rij[0])) if rij else None
+
+
+def bewaar_zware_vakken(con: sqlite3.Connection, vakken: list[str] | tuple[str, ...]) -> None:
+    """Bewaar de zware vakken: zonder lege namen en dubbels (hoofdletters tellen niet)."""
+    uniek: dict[str, str] = {}
+    for vak in vakken:
+        vak = vak.strip()
+        if vak:
+            uniek.setdefault(vak.lower(), vak)
+    with con:
+        con.execute(
+            "INSERT INTO instelling (sleutel, waarde) VALUES (?, ?) "
+            "ON CONFLICT (sleutel) DO UPDATE SET waarde = excluded.waarde",
+            (ZWARE_VAKKEN, json.dumps(list(uniek.values()))),
+        )
 
 
 class OpslaanFout(Exception):
@@ -173,8 +255,9 @@ def sla_tabel_op(
     wis = f"DELETE FROM {tabel} WHERE " + " AND ".join(f"{k} = ?" for k in sleutel)
     try:
         with con:
-            if tabel == "lokaal":  # ingepland heeft geen cascade op lokaal
+            if tabel == "lokaal":  # ingepland en gepubliceerd hebben geen cascade op lokaal
                 con.executemany("DELETE FROM ingepland WHERE lokaal_id = ?", verwijder)
+                con.executemany("DELETE FROM gepubliceerd WHERE lokaal_id = ?", verwijder)
             con.executemany(wis, verwijder)
             con.executemany(_upsert_sql(tabel), _waarden(tabel, rijen))
     except sqlite3.IntegrityError as fout:

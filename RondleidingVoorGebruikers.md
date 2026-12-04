@@ -35,6 +35,7 @@ Ga naar **Gegevens**. Hier staat alles waarmee het rooster gemaakt wordt:
 - **Lokalen**: gewone lokalen, labo's en een turnzaal.
 - **Onbeschikbaar**: uren waarop een leraar niet kan.
 - **Lessen**: welke klas welk vak krijgt, van wie en hoeveel uur per week.
+- **Zware vakken**: vakken die de solver liever niet in het laatste uur zet (standaard wiskunde).
 
 Pas gerust iets aan (bv. het maximum van een leraar) en klik **Opslaan**.
 
@@ -49,10 +50,10 @@ Na ongeveer 15 seconden verschijnt het rooster met:
 Bekijk het rooster in de drie tabbladen:
 
 - **Per klas**: het weekrooster van één klas.
-- **Per docent**: het weekrooster van één leraar.
+- **Per leraar**: het weekrooster van één leraar.
 - **Per lokaal**: welke les wanneer in een lokaal zit.
 
-Klik daarna **Opslaan in database** (dan zien de leraren het) en **Download als CSV** (om het in Excel te openen).
+Klik daarna **Opslaan in database** en **Download als CSV** (om het in Excel te openen). Een opgeslagen rooster is eerst een concept: leraren zien het pas als je het publiceert (stap 10).
 
 ## 6. Met de instellingen spelen
 
@@ -65,7 +66,7 @@ Open in de zijbalk **Geavanceerd**. Hier stel je in hoe lang de solver mag verbe
 | Z3 | Hetzelfde vak niet twee keer op een dag |
 | Z4 | Zware vakken (wiskunde) niet in het laatste uur |
 
-Probeer: zet **Z2** op 0 en bereken opnieuw. Bij **Per docent** zie je nu gaten in het rooster van de leraren. Zet Z2 terug op 5 en bereken nog eens: de gaten verdwijnen.
+Probeer: zet **Z2** op 0 en bereken opnieuw. Bij **Per leraar** zie je nu gaten in het rooster van de leraren. Zet Z2 terug op 5 en bereken nog eens: de gaten verdwijnen.
 
 ## 7. Een grote school
 
@@ -100,10 +101,11 @@ Ook Excel-, JSON- en WebUntis-bestanden worden ingelezen.
 
 ## 10. Het rooster als leraar bekijken
 
-1. Laad opnieuw de **Gewone school**, bereken het rooster en klik **Opslaan in database**.
+1. Laad opnieuw de **Gewone school**, bereken het rooster en klik **Opslaan in database**. Klik onderaan bij **Publiceren** op **Publiceren voor leraren**.
 2. Ga naar **Gebruikers** en klik **Accounts maken voor alle leraren**. Elke leraar krijgt een account met zijn leraarcode als gebruikersnaam.
 3. Klik rechtsboven **Uitloggen** en log in met een leraarcode en wachtwoord `docent123`.
-4. Als leraar zie je alleen **Mijn rooster**: je eigen weekrooster, zonder iets te kunnen wijzigen.
+4. Als leraar zie je op de startpagina wat je kunt doen en op **Mijn rooster** je eigen gepubliceerde weekrooster, zonder iets te kunnen wijzigen.
+5. Sla als roostermaker een nieuw rooster op zonder te publiceren: de leraar blijft het vorige gepubliceerde rooster zien.
 
 Log daarna weer in als roostermaker. Op **Gebruikers** kun je ook zelf accounts aanmaken, een rol of gekoppelde leraar wijzigen en wachtwoorden instellen.
 

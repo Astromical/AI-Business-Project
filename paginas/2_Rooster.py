@@ -15,6 +15,37 @@ from src.ui import (
 )
 from src.views import SOORTEN, keuzes, rooster_csv, rooster_html
 
+def _stappen(status: str) -> str:
+    """De stappen als één regel, met de huidige stap vet."""
+    if status == "concept":
+        return "**1. Concept** → 2. Gepubliceerd"
+    return "1. Concept → **2. Gepubliceerd** ✓"
+
+
+def publicatie(pad, data, instellingen) -> None:
+    """Waar het opgeslagen rooster staat, met alleen de knop voor de volgende stap."""
+    st.subheader("Publiceren")
+    if "publicatie_melding" in st.session_state:
+        st.toast(st.session_state.pop("publicatie_melding"), icon=":material/check:")
+    status = service.roosterstatus(pad)
+    if status is None:
+        st.caption("Sla een rooster op. Daarna publiceer je het voor de leraren.")
+        return
+    st.markdown(_stappen(status))
+    if status == "gepubliceerd":
+        st.info("Leraren zien dit rooster. Wil je iets veranderen, bereken dan een nieuw rooster en sla het op.")
+        return
+    st.info("Alleen roostermakers zien dit rooster. Leraren zien nog het vorige gepubliceerde rooster, als dat er is.")
+    bewaard = service.bewaard_rooster(pad, data, instellingen)
+    if bewaard is None or bewaard.schendingen:
+        st.warning("Het opgeslagen rooster past niet meer bij de gegevens. Bereken en bewaar eerst een nieuw rooster.")
+        return
+    if st.button("Publiceren voor leraren", type="primary"):
+        service.publiceer(pad)
+        st.session_state["publicatie_melding"] = "Rooster gepubliceerd: de leraren zien nu dit rooster."
+        st.rerun()
+
+
 st.set_page_config(page_title="Rooster", layout="wide")
 gebruiker = vereis_recht("rooster")
 pad, instellingen = zijbalk_met_regels()
@@ -29,7 +60,7 @@ if not data.lessen:
 
 kolommen = st.columns(5)
 for kolom, (naam, aantal) in zip(kolommen, service.aantallen(data).items()):
-    kolom.metric("Docenten" if naam == "Leraren" else naam, aantal)
+    kolom.metric(naam, aantal)
 
 for melding in meldingen:
     if melding.ernst == "fout":
@@ -125,21 +156,23 @@ if berekening is not None:
         opslaan, download = st.columns(2)
         if opslaan.button("Opslaan in database"):
             service.bewaar(pad, resultaat.toewijzingen)
-            st.success("Rooster opgeslagen.")
+            st.toast("Rooster opgeslagen als concept. Leraren zien het pas na publiceren.", icon=":material/check:")
         download.download_button(
             "Download CSV",
             rooster_csv(data, resultaat.toewijzingen),
             file_name="rooster.csv",
             mime="text/csv",
         )
-        tabs = st.tabs(["Per klas", "Per docent", "Per lokaal"])
+        tabs = st.tabs(["Per klas", "Per leraar", "Per lokaal"])
         for tab, soort in zip(tabs, SOORTEN):
             with tab:
                 opties = keuzes(data, soort)
                 id_ = st.selectbox(
-                    f"Kies een {'docent' if soort == 'leraar' else soort}",
+                    f"Kies een {soort}",
                     [i for i, _ in opties],
                     format_func=dict(opties).get,
                     key=f"keuze_{soort}",
                 )
                 st.html(rooster_html(data, resultaat.toewijzingen, soort, id_))
+
+publicatie(pad, data, instellingen)

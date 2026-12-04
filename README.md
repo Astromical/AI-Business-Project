@@ -49,8 +49,8 @@ python -m src.cli check                     # berekenen en onafhankelijk control
 | Accounts beheren | ja | nee |
 | Voorbeelddata laden, database leegmaken, databasepad | ja | nee |
 | Gegevens aanpassen en importeren | ja | nee |
-| Rooster berekenen, opslaan en volledig bekijken | ja | nee |
-| Eigen rooster bekijken (als er een leraar gekoppeld is) | nee | ja |
+| Rooster berekenen, opslaan, publiceren en volledig bekijken | ja | nee |
+| Eigen gepubliceerd rooster bekijken (als er een leraar gekoppeld is) | nee | ja |
 
 Een aparte rol beheerder valt buiten dit project. Accounts met de oude rol beheerder worden bij het openen van de database roostermaker.
 
@@ -59,9 +59,9 @@ De navigatie toont alleen de pagina's van je rol, en elke pagina controleert de 
 ## De pagina's
 
 - **Gebruikers** (roostermaker): accounts aanmaken, rol en leraar wijzigen, een nieuw wachtwoord instellen en accounts verwijderen. De laatste roostermaker kan niet verdwijnen. Met **Accounts maken voor alle leraren** krijgt elke leraar zonder account in één keer een account, gekoppeld aan die leraar, met de leraarcode als gebruikersnaam. Voorlopig hebben alle leraren hetzelfde wachtwoord, `docent123` (`LERAAR_WACHTWOORD` in `src/auth.py`); bij een leraaraccount zet **Terugzetten naar docent123** het wachtwoord terug. Dat is alleen bedoeld voor het prototype.
-- **Mijn rooster**: het eigen rooster van een leraar, alleen om te bekijken. Dit is het rooster dat met "Opslaan in database" is bewaard.
-- **Gegevens**: dagen en uren per dag instellen, en leraren, lokalen, onbeschikbaarheid en lessen invullen of aanpassen. Bij het opslaan wordt alleen gewijzigd wat de gebruiker echt aanpast; foute invoer geeft een melding en laat de database ongewijzigd. Tijdslots opnieuw aanmaken wist de onbeschikbaarheid en het bewaarde rooster (de app waarschuwt eerst).
-- **Rooster**: toont de aantallen en de meldingen van de validatie, berekent het rooster en toont status, oplostijd, schendingen, strafscore en per zachte regel het aantal (tussenuren klassen, tussenuren leraren, dubbele vakuren, zware vakken in het laatste uur). Het rooster is te bekijken per klas, per leraar en per lokaal, op te slaan in de database en te downloaden als CSV. Is er geen rooster mogelijk, dan staat er een uitleg bij. De tijd om te verbeteren en de gewichten van de zachte regels stel je in de zijbalk in onder **Geavanceerd** (standaardwaarden in `config.toml`).
+- **Mijn rooster**: het eigen rooster van een leraar, alleen om te bekijken. Dit is het gepubliceerde rooster (zie Publiceren hieronder). De startpagina legt leraren kort uit wat ze kunnen zien.
+- **Gegevens**: dagen en uren per dag instellen, de zware vakken (Z4) kiezen, en leraren, lokalen, onbeschikbaarheid en lessen invullen of aanpassen. Bij het opslaan wordt alleen gewijzigd wat de gebruiker echt aanpast; foute invoer geeft een melding en laat de database ongewijzigd. Tijdslots opnieuw aanmaken wist de onbeschikbaarheid en het bewaarde rooster (de app waarschuwt eerst).
+- **Rooster**: toont de aantallen en de meldingen van de validatie, berekent het rooster en toont status, oplostijd, schendingen, strafscore en per zachte regel het aantal (tussenuren klassen, tussenuren leraren, dubbele vakuren, zware vakken in het laatste uur). Het rooster is te bekijken per klas, per leraar en per lokaal, op te slaan als concept, te publiceren voor de leraren en te downloaden als CSV. Is er geen rooster mogelijk, dan staat er een uitleg bij. De tijd om te verbeteren en de gewichten van de zachte regels stel je in de zijbalk in onder **Geavanceerd** (standaardwaarden in `config.toml`).
 
 ## Regels
 
@@ -86,7 +86,7 @@ De navigatie toont alleen de pagina's van je rol, en elke pagina controleert de 
 | Z3 | Hetzelfde vak niet twee keer op één dag | elk tweede, derde, ... lesuur van een vak voor een klas op dezelfde dag | 5 |
 | Z4 | Zware vakken liever niet in het laatste uur | een lesuur van een zwaar vak in het laatste uur van die dag | 2 |
 
-Gewicht 0 schakelt een regel uit. Welke vakken "zwaar" zijn, staat in `config.toml` onder `zware_vakken` (standaard alleen wiskunde; hoofdletters tellen niet). Het laatste uur is per dag het hoogste uur, dus een kortere dag heeft een eigen laatste uur. De checker telt elke zachte regel opnieuw na, zonder OR-Tools, en komt op dezelfde strafpunten uit als de solver.
+Gewicht 0 schakelt een regel uit. Welke vakken "zwaar" zijn, kies je op de pagina **Gegevens**; dat wordt in de database bewaard en geldt vanaf de volgende berekening. Zolang je daar niets bewaard hebt, geldt de lijst `zware_vakken` uit `config.toml` (standaard alleen wiskunde). Hoofdletters tellen niet. Het laatste uur is per dag het hoogste uur, dus een kortere dag heeft een eigen laatste uur. De checker telt elke zachte regel opnieuw na, zonder OR-Tools, en komt op dezelfde strafpunten uit als de solver.
 
 ## Resultaat op de voorbeelddata
 
@@ -111,6 +111,17 @@ Het model kiest alleen tijdslots, geen lokalen. Lokalen van hetzelfde type zijn 
 In `config.toml` staan ook `random_seed` (vaste startwaarde, standaard 0) en `num_workers` (aantal zoekdraden; 0 is zoveel als de computer kernen heeft). Met meerdere zoekdraden hangt de uitkomst toch nog wat af van de timing; met `num_workers = 1` is ze herhaalbaar, maar trager.
 
 Tijdens het rekenen toont de pagina **Rooster** wat de solver doet en, bij het verbeteren, de beste strafscore tot nu toe. Met **Stoppen en beste rooster houden** stopt het rekenen meteen; je houdt het beste rooster tot dat moment.
+
+## Publiceren
+
+Een opgeslagen rooster heeft twee statussen, onderaan de pagina **Rooster**. Daar staat altijd alleen de knop voor de volgende stap:
+
+1. **Concept**: na **Opslaan in database**. Alleen roostermakers zien het.
+2. **Gepubliceerd**: na **Publiceren voor leraren**. Kan alleen als het opgeslagen rooster nog bij de gegevens past. Vanaf nu ziet elke leraar zijn eigen deel van dit rooster op **Mijn rooster**.
+
+De feedback stelde ook een stap Goedgekeurd voor. Die is weggelaten: alleen de roostermaker beheert roosters, dus hij zou zijn eigen werk goedkeuren.
+
+Leraren zien alleen het gepubliceerde rooster. Sla je daarna een nieuwe versie op, dan is die weer een concept en blijven leraren de vorige gepubliceerde versie zien tot je de nieuwe publiceert. In de database staat het concept in `ingepland` en het gepubliceerde rooster in `gepubliceerd`. Een database van vóór deze wijziging met een bewaard rooster wordt bij het openen meteen gepubliceerd, zodat leraren niets kwijtraken. Tijdslots opnieuw aanmaken en de database leegmaken wissen ook het gepubliceerde rooster.
 
 ## Verder verbeteren (veilige versie)
 
@@ -142,8 +153,8 @@ De volledige testsuite duurt ongeveer vier à vijf minuten, omdat een deel van d
 - Geen keuzevakken over meerdere klassen, geen lokaalcapaciteit en klasgrootte, geen herplannen na ziekte.
 - Geen serverdatabase: het is één SQLite-bestand, bedoeld voor kleinschalig gebruik.
 - De rollen zijn bedoeld voor het prototype, niet voor echte schoolgegevens op internet: er is geen HTTPS, geen blokkering na foute inlogpogingen en geen herstel via e-mail. Na het inloggen staat een ondertekende sessiecode in de adresbalk (`?sessie=...`), zodat je na het vernieuwen 8 uur ingelogd blijft; uitloggen haalt de code weg. Deel die link dus niet: wie hem heeft, is tot de code verloopt als jou ingelogd. De sleutel staat in `data/.sessiesleutel` (niet in git); dat bestand verwijderen logt iedereen uit.
-- Er is geen concept of publicatie: elk rooster dat wordt opgeslagen is meteen zichtbaar voor leraren.
 - Ben je het wachtwoord van de enige roostermaker kwijt, dan is er geen herstelfunctie in de app.
-- De lijst zware vakken (Z4) staat alleen in `config.toml`; de app toont ze, maar je kunt ze daar niet wijzigen.
+- De opdrachten in de terminal (`python -m src.cli`) gebruiken voor Z4 alleen `config.toml`, niet de zware vakken uit de app.
+- Leraren kunnen hun wachtwoord nog niet zelf wijzigen; de roostermaker stelt een nieuw wachtwoord in op de pagina **Gebruikers**.
 - De uitleg bij een onoplosbaar rooster kan versoepeling van H5, H6 en H7 per leraar of lokaaltype aanwijzen; een oorzaak in H1 tot en met H4 (te veel lessen tegelijk) krijgt alleen een algemene tekst. De analyse is één optimalisatie (zo weinig mogelijk regels versoepelen) en duurt in totaal hoogstens 15 seconden; lukt het niet binnen die tijd, dan zegt de uitleg dat.
 - De gegevens in `src/seed.py` zijn verzonnen voorbeelddata.

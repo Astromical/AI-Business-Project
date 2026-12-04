@@ -3,6 +3,7 @@
 import streamlit as st
 
 from src import beheer, service
+from src.config import laad_instellingen
 from src.db import OpslaanFout
 from src.models import DAGEN
 from src.ui import vereis_recht, zijbalk
@@ -11,9 +12,40 @@ st.set_page_config(page_title="Gegevens", layout="wide")
 vereis_recht("gegevens")
 pad = zijbalk()
 
+
+
+def zware_vakken(con) -> None:
+    """Kies de vakken die Z4 liever niet in het laatste uur ziet; bewaard in de database."""
+    st.subheader("Zware vakken")
+    st.caption(
+        "De solver plant deze vakken liever niet in het laatste uur van de dag (zachte regel Z4). "
+        "Hoofdletters tellen niet. Een vak dat nog niet in de lessen staat, typ je zelf in."
+    )
+    huidig = service.zware_vakken(pad)
+    if huidig is None:  # nog nooit in de app ingesteld: de lijst uit config.toml
+        huidig = laad_instellingen().zware_vakken
+    opties: dict[str, str] = {}
+    for vak in [r["vak"] for r in beheer.lees(con, "les").to_dict("records")] + list(huidig):
+        opties.setdefault(vak.lower(), vak)
+    gekozen_nu = {vak.lower() for vak in huidig}
+    gekozen = st.multiselect(
+        "Zware vakken",
+        sorted(opties.values(), key=str.lower),
+        default=[vak for sleutel, vak in opties.items() if sleutel in gekozen_nu],
+        accept_new_options=True,
+        key="zware_vakken",
+    )
+    if st.button("Opslaan", key="opslaan_zware_vakken"):
+        service.bewaar_zware_vakken(pad, gekozen)
+        st.session_state.pop("zware_vakken", None)
+        st.session_state.pop("berekening", None)
+        st.session_state["gegevens_melding"] = "Zware vakken opgeslagen. De volgende berekening gebruikt ze."
+        st.rerun()
+
+
 st.title("Gegevens")
 if "gegevens_melding" in st.session_state:
-    st.success(st.session_state.pop("gegevens_melding"))
+    st.toast(st.session_state.pop("gegevens_melding"), icon=":material/check:")
 
 con = service.open_database(pad)
 try:
@@ -37,6 +69,9 @@ try:
         st.session_state.pop("berekening", None)
         st.session_state["gegevens_melding"] = "Tijdslots aangemaakt."
         st.rerun()
+
+    # --- Zware vakken (Z4) ---
+    zware_vakken(con)
 
     # --- Tabellen ---
     leraren = [r["id"] for r in beheer.lees(con, "leraar").to_dict("records")]

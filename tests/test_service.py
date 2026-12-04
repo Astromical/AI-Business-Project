@@ -213,7 +213,9 @@ def test_startpagina_van_een_leraar_wijst_naar_mijn_rooster(pad):
     leraar = service.laad(pad)[0].leraren[0].id
     at = _startpagina(pad, "leraar", leraar)
     assert not at.exception
-    assert [k.value for k in at.subheader] == ["Docent"]
+    assert [k.value for k in at.subheader] == ["Leraar"]
+    tekst = " ".join(m.value for m in at.markdown)
+    assert "gepubliceerd" in tekst and "Wachtwoord wijzigen" in tekst
     assert _links(at) == ["Mijn rooster bekijken"]
 
 
