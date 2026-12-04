@@ -48,3 +48,30 @@ CREATE TABLE IF NOT EXISTS gebruiker (
     rol              TEXT  NOT NULL CHECK (rol IN ('roostermaker','leraar')),
     leraar_id        TEXT  UNIQUE REFERENCES leraar(id) ON DELETE SET NULL
 );
+
+-- Beveiliging. Aparte tabellen, zodat bestaande databases ze vanzelf krijgen.
+-- Zonder rij in sessie is geen enkele oude sessiecode van dat account nog geldig.
+CREATE TABLE IF NOT EXISTS sessie (
+    naam  TEXT  PRIMARY KEY REFERENCES gebruiker(naam) ON DELETE CASCADE,
+    merk  TEXT  NOT NULL
+);
+
+-- Accounts die eerst een eigen wachtwoord moeten kiezen.
+CREATE TABLE IF NOT EXISTS wachtwoord_wijzigen (
+    naam  TEXT  PRIMARY KEY REFERENCES gebruiker(naam) ON DELETE CASCADE
+);
+
+-- Geen verwijzing naar gebruiker: onbestaande namen worden net zo geblokkeerd.
+CREATE TABLE IF NOT EXISTS inlogpoging (
+    naam             TEXT     PRIMARY KEY,
+    aantal           INTEGER  NOT NULL,
+    geblokkeerd_tot  REAL     NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS logboek (
+    id     INTEGER  PRIMARY KEY,
+    tijd   TEXT     NOT NULL DEFAULT (datetime('now', 'localtime')),
+    door   TEXT     NOT NULL,
+    actie  TEXT     NOT NULL,
+    doel   TEXT     NOT NULL
+);

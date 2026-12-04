@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from conftest import log_in_op_pagina
+from conftest import maak_roostermaker
 from streamlit.testing.v1 import AppTest
 
 from src import service
@@ -225,7 +226,7 @@ def test_dataset_vervangt_de_gegevens_en_laat_accounts_staan(pad, tmp_path, monk
     )
     monkeypatch.setattr(service, "DATASETS_MAP", map_)
     service.vul_voorbeeld(pad, "voorbeeld")
-    service.maak_gebruiker(pad, "an", "wachtwoord123", "roostermaker")
+    maak_roostermaker(pad, "an", "wachtwoord123")
     assert list(service.datasets()) == ["Testklas"]
     service.laad_dataset(pad, service.datasets()["Testklas"])
     data, meldingen = service.laad(pad)

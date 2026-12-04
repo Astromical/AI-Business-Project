@@ -838,6 +838,24 @@ Op verzoek van het team (reviewpunten 6 tot en met 11).
 
 **Open punten:** de stopknop heeft geen Streamlit-test (die kan niet klikken terwijl er gerekend wordt); de solverkant wel. Tijdens de uitleg werkt stoppen niet (die duurt hoogstens 15 s). Een lopende berekening rekent door als je naar een andere pagina gaat; bij terugkomen zie je de voortgang weer.
 
+### Feedback deel 1/3: beveiliging (27 november 2026)
+
+Op verzoek van het team (`TODO_1_BEVEILIGING.md`), op branch `feedback/beveiliging`. Teamkeuzes: de sessiecode gaat uit de URL naar een cookie; een roostermaker verwijderen vraagt het eigen wachtwoord en wordt gelogd; leraren krijgen een willekeurig tijdelijk wachtwoord per persoon.
+
+- **1.1** Geen gedeeld wachtwoord meer. Wie met een tijdelijk wachtwoord of het oude standaardwachtwoord inlogt, moet eerst zelf een wachtwoord kiezen. Een wachtwoord dat de roostermaker voor een leraar instelt, is ook tijdelijk.
+- **1.2** Na 5 mislukte pogingen is de naam 15 minuten geblokkeerd. De poging wordt vooraf geteld, zodat gelijktijdige pogingen de grens niet omzeilen; onbestaande namen worden net zo geblokkeerd.
+- **1.3** Elk account heeft een sessiemerk; uitloggen en een nieuw wachtwoord wissen het, ook voor open tabbladen. De code staat in de cookie `rooster_sessie` (met JavaScript gezet, dus niet `HttpOnly`); `?sessie=` doet niets meer.
+- **1.4** Een roostermaker aanmaken of verwijderen, iemand tot roostermaker promoveren, een andere roostermaker degraderen en het wachtwoord van een roostermaker (ook het eigen) wijzigen vraagt het eigen huidige wachtwoord (telt mee voor de blokkering). Deze wijzigingen en elke verwijdering van een account staan in de tabel `logboek`, zichtbaar op Gebruikers. Jezelf degraderen vraagt geen wachtwoord, wel wordt het gelogd.
+- **1.5** Het databasepad in de app moet een `.db`-bestand in `data/` zijn; `zet_wachtwoord` geeft een fout bij een onbestaand account.
+
+**Datamodel:** vier nieuwe tabellen (`sessie`, `wachtwoord_wijzigen`, `inlogpoging`, `logboek`); `gebruiker` is niet gewijzigd, dus bestaande databases hebben geen migratie nodig. `verwijder_gebruiker` vraagt nu wie verwijdert; `maak_gebruiker`, `wijzig_gebruiker` en `zet_wachtwoord` ook, als het om een roostermaker gaat. Tests zetten een roostermaker klaar met `maak_roostermaker` in `tests/conftest.py`.
+
+**Bestanden:** `src/auth.py`, `src/service.py`, `src/ui.py`; buiten het werkgebied: `src/db.py`, `data/schema.sql`, `app.py`, `paginas/4_Gebruikers.py`, `README.md`, `RondleidingVoorGebruikers.md`, `docs/TESTEN.md`, `tests/test_rollen.py`, `tests/test_beveiliging.py` (nieuw).
+
+**Testresultaat:** volledige suite 331 geslaagd (was 294). In `tests/test_rollen.py` zijn de tests aangepast die het oude gedrag vastlegden (gedeeld wachtwoord, `?sessie=`, verwijderen of degraderen zonder uitvoerder). In de browser nagekeken op een aparte database: verplicht eigen wachtwoord, cookie zonder `?sessie=`, ingelogd na F5, na uitloggen cookie weg en de teruggezette oude cookie geweigerd.
+
+**Open punten:** bestaande leraaraccounts met het oude standaardwachtwoord kunnen tot hun eerste login door een ander overgenomen worden (zet ze op een nieuw tijdelijk wachtwoord). De blokkering kan misbruikt worden om iemand tijdelijk buiten te sluiten.
+
 ## Geblokkeerd
 
 Niets.

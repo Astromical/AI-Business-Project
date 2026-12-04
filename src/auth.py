@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import os
+import secrets
 from typing import Literal
 
 from src.models import Rol
@@ -13,6 +14,8 @@ from src.models import Rol
 Recht = Literal["accounts", "demodata", "gegevens", "importeren", "rooster", "eigen_rooster"]
 
 MINIMALE_LENGTE = 8
+MAX_INLOGPOGINGEN = 5  # na zoveel mislukte pogingen wordt de naam geblokkeerd
+BLOKKADE_S = 15 * 60
 _N, _R, _P = 2**14, 8, 1  # scrypt-kosten; staan ook in de hash, dus later aan te passen
 
 RECHTEN: dict[Rol, frozenset[Recht]] = {
@@ -31,8 +34,17 @@ def _scrypt(wachtwoord: str, salt: bytes, n: int, r: int, p: int) -> bytes:
     return hashlib.scrypt(wachtwoord.encode("utf-8"), salt=salt, n=n, r=r, p=p, dklen=32)
 
 
-# Voorlopig (prototype): alle leraren krijgen hetzelfde wachtwoord.
-LERAAR_WACHTWOORD = "docent123"
+# Het vroegere gedeelde wachtwoord van alle leraren. Het wordt niet meer uitgedeeld; wie er
+# nog mee inlogt, moet eerst een eigen wachtwoord kiezen.
+OUD_STANDAARDWACHTWOORD = "docent123"
+
+_TEKENS = "abcdefghjkmnpqrstuvwxyz23456789"  # zonder i, l, o, 0 en 1
+_LENGTE_TIJDELIJK = 10
+
+
+def tijdelijk_wachtwoord() -> str:
+    """Een willekeurig eerste wachtwoord, zonder tekens die op elkaar lijken."""
+    return "".join(secrets.choice(_TEKENS) for _ in range(_LENGTE_TIJDELIJK))
 
 
 def hash_wachtwoord(wachtwoord: str) -> str:
@@ -77,6 +89,20 @@ def maak_sessiecode(naam: str, sleutel: bytes, nu: float) -> str:
     return f"{deel}.{_onderteken(deel, sleutel)}"
 
 
+def naam_in_code(code: str) -> str | None:
+    """De naam die in een code staat, nog zonder controle van de handtekening."""
+    naam_b64 = code.split(".")[0]
+    try:
+        return base64.urlsafe_b64decode(naam_b64 + "=" * (-len(naam_b64) % 4)).decode()
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
+def sleutel_voor_merk(sleutel: bytes, merk: str) -> bytes:
+    """De ondertekensleutel van één account; een nieuw merk maakt oude codes ongeldig."""
+    return hmac.new(sleutel, merk.encode(), hashlib.sha256).digest()
+
+
 def lees_sessiecode(code: str, sleutel: bytes, nu: float) -> str | None:
     """De naam uit een geldige, niet verlopen code; anders None."""
     try:
@@ -85,6 +111,6 @@ def lees_sessiecode(code: str, sleutel: bytes, nu: float) -> str | None:
             return None
         if int(vervalt) < nu:
             return None
-        return base64.urlsafe_b64decode(naam_b64 + "=" * (-len(naam_b64) % 4)).decode()
-    except (ValueError, TypeError, UnicodeDecodeError):
+        return naam_in_code(naam_b64)
+    except (ValueError, TypeError):
         return None

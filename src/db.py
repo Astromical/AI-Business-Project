@@ -227,28 +227,38 @@ def lees_wachtwoord_hash(con: sqlite3.Connection, naam: str) -> str | None:
     return rij[0] if rij else None
 
 
+_EIS_WIJZIGING = "INSERT OR IGNORE INTO wachtwoord_wijzigen (naam) VALUES (?)"
+_LOG = "INSERT INTO logboek (door, actie, doel) VALUES (?, ?, ?)"
+
+
 def voeg_gebruiker_toe(
-    con: sqlite3.Connection, gebruiker: Gebruiker, wachtwoord_hash: str
+    con: sqlite3.Connection, gebruiker: Gebruiker, wachtwoord_hash: str, tijdelijk: bool = False,
+    logregel: tuple[str, str] | None = None,
 ) -> None:
-    """Maak een account aan."""
+    """Maak een account aan; bij tijdelijk moet het wachtwoord eerst gewijzigd worden."""
     try:
         with con:
             con.execute(
                 "INSERT INTO gebruiker (naam, wachtwoord_hash, rol, leraar_id) VALUES (?, ?, ?, ?)",
                 (gebruiker.naam, wachtwoord_hash, gebruiker.rol, gebruiker.leraar_id),
             )
+            if tijdelijk:
+                con.execute(_EIS_WIJZIGING, (gebruiker.naam,))
+            if logregel:
+                con.execute(_LOG, (*logregel, gebruiker.naam))
     except sqlite3.IntegrityError as fout:
         raise OpslaanFout(_vertaal(fout)) from fout
 
 
 def voeg_gebruikers_toe(con: sqlite3.Connection, nieuw: list[tuple[Gebruiker, str]]) -> None:
-    """Maak meerdere accounts aan in één transactie: allemaal of geen."""
+    """Maak accounts met een tijdelijk wachtwoord, in één transactie: allemaal of geen."""
     try:
         with con:
             con.executemany(
                 "INSERT INTO gebruiker (naam, wachtwoord_hash, rol, leraar_id) VALUES (?, ?, ?, ?)",
                 [(g.naam, wachtwoord_hash, g.rol, g.leraar_id) for g, wachtwoord_hash in nieuw],
             )
+            con.executemany(_EIS_WIJZIGING, [(g.naam,) for g, _ in nieuw])
     except sqlite3.IntegrityError as fout:
         raise OpslaanFout(_vertaal(fout)) from fout
 
@@ -267,8 +277,13 @@ def voeg_eerste_roostermaker_toe(con: sqlite3.Connection, naam: str, wachtwoord_
 _NOG_EEN_ROOSTERMAKER = "EXISTS (SELECT 1 FROM gebruiker AS g WHERE g.rol = 'roostermaker' AND g.naam <> ?)"
 
 
-def wijzig_gebruiker(con: sqlite3.Connection, gebruiker: Gebruiker) -> None:
-    """Wijzig rol en leraar; de laatste roostermaker blijft roostermaker."""
+def wijzig_gebruiker(
+    con: sqlite3.Connection, gebruiker: Gebruiker, logregel: tuple[str, str] | None = None
+) -> None:
+    """Wijzig rol en leraar; de laatste roostermaker blijft roostermaker.
+
+    logregel is (door, actie) en komt in dezelfde transactie in het logboek.
+    """
     try:
         with con:
             cursor = con.execute(
@@ -276,24 +291,113 @@ def wijzig_gebruiker(con: sqlite3.Connection, gebruiker: Gebruiker) -> None:
                     WHERE naam = ? AND (rol <> 'roostermaker' OR ? = 'roostermaker' OR {_NOG_EEN_ROOSTERMAKER})""",
                 (gebruiker.rol, gebruiker.leraar_id, gebruiker.naam, gebruiker.rol, gebruiker.naam),
             )
+            if logregel and cursor.rowcount:
+                con.execute(_LOG, (*logregel, gebruiker.naam))
     except sqlite3.IntegrityError as fout:
         raise OpslaanFout(_vertaal(fout)) from fout
     if cursor.rowcount == 0:
         raise OpslaanFout("Er moet minstens één roostermaker overblijven.")
 
 
-def wijzig_wachtwoord(con: sqlite3.Connection, naam: str, wachtwoord_hash: str) -> None:
-    """Vervang het wachtwoord van een account."""
-    with con:
-        con.execute("UPDATE gebruiker SET wachtwoord_hash = ? WHERE naam = ?", (wachtwoord_hash, naam))
+def wijzig_wachtwoord(
+    con: sqlite3.Connection, naam: str, wachtwoord_hash: str, tijdelijk: bool = False,
+    logregel: tuple[str, str] | None = None,
+) -> None:
+    """Vervang een wachtwoord; trekt ook de sessies in en heft een blokkade op."""
+    with con:  # één transactie: nooit een nieuw wachtwoord met nog geldige oude sessies
+        cursor = con.execute(
+            "UPDATE gebruiker SET wachtwoord_hash = ? WHERE naam = ?", (wachtwoord_hash, naam)
+        )
+        if cursor.rowcount == 0:
+            raise OpslaanFout(f"Het account '{naam}' bestaat niet.")
+        if logregel:
+            con.execute(_LOG, (*logregel, naam))
+        con.execute("DELETE FROM sessie WHERE naam = ?", (naam,))
+        con.execute("DELETE FROM inlogpoging WHERE naam = ?", (naam,))
+        if tijdelijk:
+            con.execute(_EIS_WIJZIGING, (naam,))
+        else:
+            con.execute("DELETE FROM wachtwoord_wijzigen WHERE naam = ?", (naam,))
 
 
-def verwijder_gebruiker(con: sqlite3.Connection, naam: str) -> None:
-    """Verwijder een account; de laatste roostermaker blijft staan."""
+def eis_wijziging(con: sqlite3.Connection, naam: str) -> None:
+    """Dit account moet eerst een eigen wachtwoord kiezen."""
     with con:
+        con.execute(_EIS_WIJZIGING, (naam,))
+
+
+def moet_wijzigen(con: sqlite3.Connection, naam: str) -> bool:
+    """Moet dit account eerst een eigen wachtwoord kiezen?"""
+    rij = con.execute("SELECT 1 FROM wachtwoord_wijzigen WHERE naam = ?", (naam,)).fetchone()
+    return rij is not None
+
+
+def lees_sessiemerk(con: sqlite3.Connection, naam: str) -> str | None:
+    """Het merk waarmee de sessiecodes van dit account ondertekend zijn, of None."""
+    rij = con.execute("SELECT merk FROM sessie WHERE naam = ?", (naam,)).fetchone()
+    return rij[0] if rij else None
+
+
+def bewaar_sessiemerk(con: sqlite3.Connection, naam: str, voorstel: str) -> str:
+    """Bewaar het voorstel als er nog geen merk is; geef het merk dat nu geldt."""
+    with con:
+        con.execute("INSERT OR IGNORE INTO sessie (naam, merk) VALUES (?, ?)", (naam, voorstel))
+        return lees_sessiemerk(con, naam)
+
+
+def wis_sessiemerk(con: sqlite3.Connection, naam: str) -> None:
+    """Trek alle sessiecodes van dit account in."""
+    with con:
+        con.execute("DELETE FROM sessie WHERE naam = ?", (naam,))
+
+
+def reserveer_inlogpoging(
+    con: sqlite3.Connection, naam: str, nu: float, maximum: int, blokkade_s: float
+) -> float:
+    """Tel een poging vooraf, zodat gelijktijdige pogingen de grens niet omzeilen.
+
+    Geeft 0 als de poging mag, anders het tijdstip tot wanneer de naam geblokkeerd is.
+    Een geslaagde poging wist de telling daarna met wis_inlogpogingen.
+    """
+    with con:  # de eerste opdracht schrijft, dus de rest gebeurt onder het schrijfslot
+        con.execute("INSERT OR IGNORE INTO inlogpoging VALUES (?, 0, 0)", (naam,))
+        aantal, tot = con.execute(
+            "SELECT aantal, geblokkeerd_tot FROM inlogpoging WHERE naam = ?", (naam,)
+        ).fetchone()
+        if tot > nu:
+            return tot
+        aantal = 1 if tot else aantal + 1  # na een afgelopen blokkade opnieuw tellen
+        tot = nu + blokkade_s if aantal >= maximum else 0
+        con.execute(
+            "UPDATE inlogpoging SET aantal = ?, geblokkeerd_tot = ? WHERE naam = ?",
+            (aantal, tot, naam),
+        )
+    return 0
+
+
+def wis_inlogpogingen(con: sqlite3.Connection, naam: str) -> None:
+    """Vergeet de mislukte pogingen voor deze naam."""
+    with con:
+        con.execute("DELETE FROM inlogpoging WHERE naam = ?", (naam,))
+
+
+def verwijder_gebruiker(con: sqlite3.Connection, naam: str, door: str) -> None:
+    """Verwijder en log in één transactie; de laatste roostermaker blijft staan."""
+    with con:
+        con.execute(
+            """INSERT INTO logboek (door, actie, doel)
+               SELECT ?, 'account verwijderd (' || rol || ')', naam FROM gebruiker WHERE naam = ?""",
+            (door, naam),
+        )
         cursor = con.execute(
             f"DELETE FROM gebruiker WHERE naam = ? AND (rol <> 'roostermaker' OR {_NOG_EEN_ROOSTERMAKER})",
             (naam, naam),
         )
-    if cursor.rowcount == 0:
-        raise OpslaanFout("Er moet minstens één roostermaker overblijven.")
+        if cursor.rowcount == 0:  # de fout draait ook de logregel terug
+            raise OpslaanFout("Er moet minstens één roostermaker overblijven.")
+
+
+def lees_logboek(con: sqlite3.Connection) -> list[dict]:
+    """Het logboek, nieuwste eerst."""
+    rijen = con.execute("SELECT tijd, door, actie, doel FROM logboek ORDER BY id DESC")
+    return [dict(zip(("tijd", "door", "actie", "doel"), rij)) for rij in rijen]
