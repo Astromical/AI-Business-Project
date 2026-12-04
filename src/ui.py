@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from dataclasses import replace
@@ -11,13 +12,17 @@ import streamlit as st
 from streamlit.errors import StreamlitPageNotFoundError
 
 from src import service
-from src.auth import MINIMALE_LENGTE, Recht, mag
+from src.auth import MINIMALE_LENGTE, SESSIE_DUUR_S, Recht, mag
 from src.config import laad_instellingen
 from src.db import OpslaanFout
 from src.models import Gebruiker, Instellingen
 from src.seed import LABEL
 
 STANDAARD_PAD = "data/rooster.db"
+COOKIE = "rooster_sessie"
+WIS_COOKIE = "wis_cookie"  # sleutel in session_state: de code die uit de browser weg moet
+# staat in JavaScript achter elke cookie die de app zet of wist
+_COOKIE_KENMERKEN = '"; Path=/; SameSite=Strict" + (location.protocol === "https:" ? "; Secure" : "")'
 
 # recht -> (pagina, titel). De navigatie toont alleen wat de rol mag.
 PAGINAS: dict[Recht, tuple[str, str]] = {
@@ -51,41 +56,91 @@ def database_pad() -> str:
 
 
 def _vergeet_sessie() -> None:
-    """Wis alles van deze gebruiker uit de sessie en de adresbalk; alleen het databasepad blijft."""
+    """Wis alles van deze gebruiker uit de sessie; het databasepad blijft."""
+    code = st.session_state.get("sessie")
     for sleutel in list(st.session_state):
-        if sleutel != "pad":
+        if sleutel not in ("pad", WIS_COOKIE):
             del st.session_state[sleutel]
-    if "sessie" in st.query_params:
-        del st.query_params["sessie"]
+    if code:
+        st.session_state[WIS_COOKIE] = code
 
 
-def _naam_uit_adres() -> str | None:
-    """De gebruiker uit de sessiecode in de adresbalk, bijvoorbeeld na het vernieuwen."""
-    code = st.query_params.get("sessie")
+def _cookie_uit_browser() -> str | None:
+    """De sessiecode die de browser bij het openen van de pagina meestuurde."""
+    code = st.context.cookies.get(COOKIE)
+    return code if isinstance(code, str) else None  # buiten een echte browser is er geen cookie
+
+
+def _naam_uit_cookie() -> str | None:
+    """De gebruiker uit de sessiecookie, bijvoorbeeld na het vernieuwen."""
+    code = _cookie_uit_browser()
     if not code:
         return None
     naam = service.naam_uit_sessiecode(database_pad(), code)
-    if naam is None:  # verlopen of vervalst
-        del st.query_params["sessie"]
+    if naam is None:  # verlopen, ingetrokken of vervalst
+        st.session_state[WIS_COOKIE] = code
     else:
         st.session_state["sessie"] = code
     return naam
 
 
-def _bewaar_in_adres(naam: str) -> None:
-    """Zet de sessiecode in de adresbalk, zodat vernieuwen de login niet wist."""
+def _js_tekst(tekst: str) -> str:
+    """Een tekst als JavaScript-string die het scriptblok niet kan afsluiten."""
+    return json.dumps(tekst).replace("<", "\\u003c")
+
+
+def _cookie_script(code: str | None, oud: str | None) -> str | None:
+    """JavaScript dat de sessiecookie zet of wist; None als er niets te doen is."""
+    if code:
+        waarde = _js_tekst(f"{COOKIE}={code}; Max-Age={SESSIE_DUUR_S}")
+        return f"document.cookie = {waarde} + {_COOKIE_KENMERKEN};"
+    if oud:  # alleen deze code wissen: een ander tabblad kan al een nieuwe gezet hebben
+        leeg = _js_tekst(f"{COOKIE}=; Max-Age=0")
+        return (
+            f'if (document.cookie.split("; ").includes({_js_tekst(f"{COOKIE}={oud}")})) '
+            f"document.cookie = {leeg} + {_COOKIE_KENMERKEN};"
+        )
+    return None
+
+
+def schrijf_sessiecookie() -> None:
+    """Houd de cookie in de browser gelijk met de sessie; app.py roept dit elke keer aan.
+
+    Streamlit kan zelf geen cookies zetten, dus dit gaat met JavaScript (niet HttpOnly).
+    """
+    script = _cookie_script(st.session_state.get("sessie"), st.session_state.get(WIS_COOKIE))
+    if script:
+        st.html(f"<script>{script}</script>", unsafe_allow_javascript=True)
+
+
+def _bewaar_sessie(naam: str) -> None:
+    """Maak een sessiecode als deze sessie er nog geen heeft."""
     if "sessie" not in st.session_state:
         st.session_state["sessie"] = service.maak_sessiecode(database_pad(), naam)
-    if st.query_params.get("sessie") != st.session_state["sessie"]:
-        st.query_params["sessie"] = st.session_state["sessie"]
+
+
+def vernieuw_sessie() -> None:
+    """Na een nieuw eigen wachtwoord: de oude code vervalt, deze sessie krijgt een nieuwe."""
+    st.session_state.pop("sessie", None)
+
+
+def _ingetrokken(naam: str) -> bool:
+    """Is de code van deze open sessie intussen ongeldig geworden?"""
+    code = st.session_state.get("sessie")
+    return code is not None and service.naam_uit_sessiecode(database_pad(), code) != naam
 
 
 def huidige_gebruiker() -> Gebruiker | None:
     """De ingelogde gebruiker, elke keer opnieuw uit de database gelezen.
 
-    Zo geldt een gewijzigde rol meteen en verliest een verwijderd account meteen zijn toegang.
+    Zo geldt een gewijzigde rol meteen, en verliest een verwijderd account of een
+    ingetrokken sessie (uitloggen, nieuw wachtwoord) meteen de toegang.
     """
-    naam = st.session_state.get("gebruiker") or _naam_uit_adres()
+    naam = st.session_state.get("gebruiker")
+    if naam is not None and _ingetrokken(naam):
+        _vergeet_sessie()
+        return None
+    naam = naam or _naam_uit_cookie()
     if naam is None:
         return None
     gebruiker = service.zoek_gebruiker(database_pad(), naam)
@@ -93,8 +148,13 @@ def huidige_gebruiker() -> Gebruiker | None:
         _vergeet_sessie()
         return None
     st.session_state["gebruiker"] = gebruiker.naam
-    _bewaar_in_adres(gebruiker.naam)
+    _bewaar_sessie(gebruiker.naam)
     return gebruiker
+
+
+def moet_wachtwoord_wijzigen(gebruiker: Gebruiker) -> bool:
+    """Moet deze gebruiker eerst een eigen wachtwoord kiezen?"""
+    return service.moet_wachtwoord_wijzigen(database_pad(), gebruiker.naam)
 
 
 def vereis_recht(recht: Recht) -> Gebruiker:
@@ -102,6 +162,9 @@ def vereis_recht(recht: Recht) -> Gebruiker:
     gebruiker = huidige_gebruiker()
     if gebruiker is None:
         st.warning("Log eerst in.")
+        st.stop()
+    if moet_wachtwoord_wijzigen(gebruiker):
+        st.warning("Kies eerst een eigen wachtwoord op de startpagina.")
         st.stop()
     if not mag(gebruiker.rol, recht):
         st.error("Je hebt geen toegang tot deze pagina.")
@@ -159,11 +222,54 @@ def _inloggen(pad: str) -> None:
         verstuurd = st.form_submit_button("Inloggen", type="primary", width="stretch")
     st.caption("Wachtwoord vergeten? Vraag een roostermaker om een nieuw wachtwoord in te stellen.")
     if verstuurd:
+        _verwerk_inloggen(pad, naam, wachtwoord)
+
+
+def _verwerk_inloggen(pad: str, naam: str, wachtwoord: str) -> None:
+    """Log in, of meld waarom het niet lukt."""
+    try:
         gebruiker = service.log_in(pad, naam, wachtwoord)
-        if gebruiker is None:
-            st.error("Gebruikersnaam of wachtwoord klopt niet.")
-        else:
-            _log_in_als(gebruiker)
+    except service.AccountGeblokkeerd as fout:
+        st.error(str(fout))
+        return
+    if gebruiker is None:
+        st.error("Gebruikersnaam of wachtwoord klopt niet.")
+    else:
+        _log_in_als(gebruiker)
+
+
+def wachtwoordscherm() -> None:
+    """Verplicht een eigen wachtwoord kiezen; tot dan zijn de andere pagina's dicht."""
+    gebruiker = huidige_gebruiker()
+    if gebruiker is None:
+        return
+    _kopregel(gebruiker)
+    with st.columns([1, 2, 1])[1]:
+        _nieuw_wachtwoord(database_pad(), gebruiker.naam)
+
+
+def _nieuw_wachtwoord(pad: str, naam: str) -> None:
+    """Het formulier voor het eigen wachtwoord."""
+    st.title("Kies een eigen wachtwoord")
+    st.write("Je logde in met een wachtwoord dat je van iemand kreeg. Kies er nu zelf een.")
+    with st.form("eigen_wachtwoord"):
+        wachtwoord = st.text_input(
+            "Nieuw wachtwoord", type="password", help=f"Minstens {MINIMALE_LENGTE} tekens."
+        )
+        herhaal = st.text_input("Herhaal het nieuwe wachtwoord", type="password")
+        verstuurd = st.form_submit_button("Wachtwoord opslaan", type="primary", width="stretch")
+    if not verstuurd:
+        return
+    if wachtwoord != herhaal:
+        st.error("De twee wachtwoorden zijn niet gelijk.")
+        return
+    try:
+        service.kies_eigen_wachtwoord(pad, naam, wachtwoord)
+    except OpslaanFout as fout:
+        st.error(f"Niet gewijzigd: {fout}")
+        return
+    vernieuw_sessie()
+    st.rerun()
 
 
 def _eerste_roostermaker(pad: str) -> None:
@@ -255,11 +361,16 @@ def _geavanceerd(pad: str, met_regels: bool, database: bool) -> tuple[str, Inste
 def _database(pad: str) -> str:
     """Databasepad en database leegmaken; geef het pad terug."""
     st.markdown("**Database**")
-    pad = st.text_input(
+    invoer = st.text_input(
         "Databasepad", value=pad, key="pad_invoer",
-        help="Het bestand waarin alle gegevens staan. Meestal hoef je dit niet te veranderen.",
+        help="Het .db-bestand in de map data waarin alle gegevens staan. Meestal hoef je dit niet te veranderen.",
     )
-    st.session_state["pad"] = pad
+    if invoer != pad:  # alleen gewijzigde invoer controleren
+        try:
+            pad = service.controleer_databasepad(invoer)
+        except OpslaanFout as fout:
+            st.error(str(fout))
+        st.session_state["pad"] = pad
     zeker = st.checkbox("Ik weet zeker dat ik alles wil wissen")
     if st.button("Database leegmaken", disabled=not zeker, width="stretch"):
         service.maak_leeg(pad)
@@ -296,6 +407,7 @@ def _kopregel(gebruiker: Gebruiker) -> None:
     links, rechts = st.columns([5, 1], vertical_alignment="center")
     links.subheader(ROL_NAMEN.get(gebruiker.rol, gebruiker.rol), anchor=False)
     if rechts.button("Uitloggen", icon=":material/logout:"):
+        service.trek_sessies_in(database_pad(), gebruiker.naam)
         _vergeet_sessie()
         st.rerun()
 

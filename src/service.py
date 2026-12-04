@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import math
 import os
+import secrets
 import sqlite3
 import time
 from dataclasses import dataclass, field, replace
@@ -273,18 +275,44 @@ def gebruikers(pad: str | Path) -> list[Gebruiker]:
         con.close()
 
 
+class AccountGeblokkeerd(OpslaanFout):
+    """Te veel mislukte inlogpogingen; de tekst is bedoeld voor de gebruiker."""
+
+
 def log_in(pad: str | Path, naam: str, wachtwoord: str) -> Gebruiker | None:
-    """Het account als naam en wachtwoord kloppen, anders None."""
+    """Het account als naam en wachtwoord kloppen, anders None.
+
+    Na MAX_INLOGPOGINGEN mislukte pogingen is de naam BLOKKADE_S lang geblokkeerd
+    (AccountGeblokkeerd), ook voor het juiste wachtwoord.
+    """
     naam = _schone_naam(naam)
     con = open_database(pad)
     try:
+        _tel_inlogpoging(con, naam)
         opgeslagen = db.lees_wachtwoord_hash(con, naam)
         if opgeslagen is None:
             auth.hash_wachtwoord(wachtwoord)  # even lang rekenen, zodat de naam niet uitlekt
             return None
-        return db.lees_gebruiker(con, naam) if auth.controleer_wachtwoord(wachtwoord, opgeslagen) else None
+        if not auth.controleer_wachtwoord(wachtwoord, opgeslagen):
+            return None
+        db.wis_inlogpogingen(con, naam)
+        if wachtwoord == auth.OUD_STANDAARDWACHTWOORD:
+            db.eis_wijziging(con, naam)
+        return db.lees_gebruiker(con, naam)
     finally:
         con.close()
+
+
+def _tel_inlogpoging(con: sqlite3.Connection, naam: str) -> None:
+    """Tel deze poging mee; gooi AccountGeblokkeerd als de naam geblokkeerd is."""
+    nu = time.time()
+    tot = db.reserveer_inlogpoging(con, naam, nu, auth.MAX_INLOGPOGINGEN, auth.BLOKKADE_S)
+    if tot:
+        minuten = math.ceil((tot - nu) / 60)
+        raise AccountGeblokkeerd(
+            f"Te veel mislukte inlogpogingen. Probeer het over {minuten} "
+            f"{'minuut' if minuten == 1 else 'minuten'} opnieuw."
+        )
 
 
 def _schone_naam(naam: str) -> str:
@@ -319,13 +347,53 @@ def _sessiesleutel(pad: str | Path) -> bytes:
 
 
 def maak_sessiecode(pad: str | Path, naam: str) -> str:
-    """Een sessiecode voor deze gebruiker."""
-    return auth.maak_sessiecode(naam, _sessiesleutel(pad), time.time())
+    """Een sessiecode voor deze gebruiker, geldig tot uitloggen of een nieuw wachtwoord."""
+    con = open_database(pad)
+    try:
+        merk = db.bewaar_sessiemerk(con, naam, secrets.token_hex(16))
+    finally:
+        con.close()
+    return auth.maak_sessiecode(naam, auth.sleutel_voor_merk(_sessiesleutel(pad), merk), time.time())
 
 
 def naam_uit_sessiecode(pad: str | Path, code: str) -> str | None:
-    """De gebruikersnaam uit een geldige sessiecode, of None."""
-    return auth.lees_sessiecode(code, _sessiesleutel(pad), time.time())
+    """De gebruikersnaam uit een geldige, niet ingetrokken sessiecode, of None."""
+    naam = auth.naam_in_code(code)
+    if naam is None:
+        return None
+    con = open_database(pad)
+    try:
+        merk = db.lees_sessiemerk(con, naam)
+    finally:
+        con.close()
+    if merk is None:
+        return None
+    return auth.lees_sessiecode(code, auth.sleutel_voor_merk(_sessiesleutel(pad), merk), time.time())
+
+
+def trek_sessies_in(pad: str | Path, naam: str) -> None:
+    """Maak alle sessiecodes van dit account ongeldig, op elk toestel."""
+    con = open_database(pad)
+    try:
+        db.wis_sessiemerk(con, naam)
+    finally:
+        con.close()
+
+
+DATABASE_MAP = "data"  # relatief aan de map waarin de app draait, net als het standaardpad
+
+
+def controleer_databasepad(pad: str) -> str:
+    """Het pad als het een .db-bestand in de map data is; anders OpslaanFout."""
+    pad = pad.strip()
+    try:
+        doel = Path(pad).resolve()
+        binnen = doel.is_relative_to(Path(DATABASE_MAP).resolve()) and not doel.is_dir()
+    except (OSError, ValueError):  # onleesbaar pad, bijvoorbeeld met een nulteken
+        binnen = False
+    if not binnen or doel.suffix.lower() != ".db":
+        raise OpslaanFout(f"Kies een bestand in de map {DATABASE_MAP} dat op .db eindigt.")
+    return pad
 
 
 def maak_eerste_roostermaker(pad: str | Path, naam: str, wachtwoord: str) -> None:
@@ -364,10 +432,11 @@ def _vrije_gebruikersnaam(basis: str, bezet: set[str]) -> str:
     return naam
 
 
-def maak_leraaraccounts(pad: str | Path) -> list[str]:
-    """Maak een account met LERAAR_WACHTWOORD voor elke leraar zonder account; geef de namen.
+def maak_leraaraccounts(pad: str | Path) -> list[tuple[str, str]]:
+    """Maak een account voor elke leraar zonder account; geef (naam, tijdelijk wachtwoord).
 
-    Bestaande accounts blijven ongemoeid.
+    De wachtwoorden zijn alleen hier leesbaar: de database bewaart de hashes. Bestaande
+    accounts blijven ongemoeid.
     """
     con = open_database(pad)
     try:
@@ -376,49 +445,161 @@ def maak_leraaraccounts(pad: str | Path) -> list[str]:
             Gebruiker(_vrije_gebruikersnaam(_schone_naam(leraar["id"]), bezet), "leraar", leraar["id"])
             for leraar in _leraren_zonder_account(con)
         ]
-        db.voeg_gebruikers_toe(con, [(g, auth.hash_wachtwoord(auth.LERAAR_WACHTWOORD)) for g in nieuw])
-        return [g.naam for g in nieuw]
+        wachtwoorden = [auth.tijdelijk_wachtwoord() for _ in nieuw]
+        db.voeg_gebruikers_toe(
+            con, [(g, auth.hash_wachtwoord(w)) for g, w in zip(nieuw, wachtwoorden)]
+        )
+        return [(g.naam, w) for g, w in zip(nieuw, wachtwoorden)]
     finally:
         con.close()
 
 
 def maak_gebruiker(
-    pad: str | Path, naam: str, wachtwoord: str, rol: Rol, leraar_id: str | None = None
+    pad: str | Path, naam: str, wachtwoord: str, rol: Rol, leraar_id: str | None = None,
+    tijdelijk: bool = False, door: str = "", bevestiging: str = "",
 ) -> None:
-    """Maak een nieuw account aan."""
+    """Maak een nieuw account aan; bij tijdelijk moet het wachtwoord eerst gewijzigd worden.
+
+    Voor een nieuwe roostermaker moet door een roostermaker zijn die met bevestiging
+    het eigen wachtwoord opgeeft.
+    """
     naam = _schone_naam(naam)
     _controleer_invoer(naam, wachtwoord)
+    logregel = None
+    if rol == "roostermaker":
+        _vereis_roostermaker(pad, door)
+        _bevestig_wachtwoord(pad, door, bevestiging)
+        logregel = (door, "account aangemaakt (roostermaker)")
     con = open_database(pad)
     try:
-        db.voeg_gebruiker_toe(con, Gebruiker(naam, rol, leraar_id), auth.hash_wachtwoord(wachtwoord))
+        db.voeg_gebruiker_toe(
+            con, Gebruiker(naam, rol, leraar_id), auth.hash_wachtwoord(wachtwoord), tijdelijk,
+            logregel,
+        )
     finally:
         con.close()
 
 
-def wijzig_gebruiker(pad: str | Path, gebruiker: Gebruiker) -> None:
-    """Wijzig de rol en de gekoppelde leraar van een account."""
+def wijzig_gebruiker(
+    pad: str | Path, gebruiker: Gebruiker, door: str = "", wachtwoord: str = ""
+) -> None:
+    """Wijzig de rol en de gekoppelde leraar van een account.
+
+    Roostermaker worden of niet meer zijn vraagt wie het doet (door) en wordt gelogd;
+    bij het account van een ander ook het eigen wachtwoord van die persoon.
+    """
+    huidig = zoek_gebruiker(pad, gebruiker.naam)
+    logregel = None
+    if huidig and huidig.rol != gebruiker.rol and "roostermaker" in (huidig.rol, gebruiker.rol):
+        _vereis_roostermaker(pad, door)
+        if door != gebruiker.naam:
+            _bevestig_wachtwoord(pad, door, wachtwoord)
+        logregel = (door, f"rol gewijzigd ({huidig.rol} naar {gebruiker.rol})")
     con = open_database(pad)
     try:
-        db.wijzig_gebruiker(con, gebruiker)
+        db.wijzig_gebruiker(con, gebruiker, logregel)
     finally:
         con.close()
 
 
-def zet_wachtwoord(pad: str | Path, naam: str, wachtwoord: str) -> None:
-    """Geef een account een nieuw wachtwoord."""
+def zet_wachtwoord(
+    pad: str | Path, naam: str, wachtwoord: str, tijdelijk: bool = False,
+    door: str = "", bevestiging: str = "",
+) -> None:
+    """Geef een account een nieuw wachtwoord; oude sessiecodes vervallen.
+
+    Voor het account van een roostermaker (ook het eigen account) moet door een
+    roostermaker zijn die met bevestiging het huidige eigen wachtwoord opgeeft.
+    """
     _controleer_wachtwoord(wachtwoord)
+    doel = zoek_gebruiker(pad, naam)
+    logregel = None
+    if doel and doel.rol == "roostermaker":
+        _vereis_roostermaker(pad, door)
+        _bevestig_wachtwoord(pad, door, bevestiging)
+        logregel = (door, "wachtwoord gewijzigd (roostermaker)")
+    _sla_wachtwoord_op(pad, naam, wachtwoord, tijdelijk, logregel)
+
+
+def _sla_wachtwoord_op(
+    pad: str | Path, naam: str, wachtwoord: str, tijdelijk: bool = False,
+    logregel: tuple[str, str] | None = None,
+) -> None:
+    """Hash en bewaar, zonder rechtencontrole."""
     con = open_database(pad)
     try:
-        db.wijzig_wachtwoord(con, naam, auth.hash_wachtwoord(wachtwoord))
+        db.wijzig_wachtwoord(con, naam, auth.hash_wachtwoord(wachtwoord), tijdelijk, logregel)
     finally:
         con.close()
 
 
-def verwijder_gebruiker(pad: str | Path, naam: str) -> None:
-    """Verwijder een account."""
+def geef_tijdelijk_wachtwoord(pad: str | Path, naam: str) -> str:
+    """Zet een nieuw willekeurig wachtwoord dat eerst gewijzigd moet worden, en geef het."""
+    wachtwoord = auth.tijdelijk_wachtwoord()
+    zet_wachtwoord(pad, naam, wachtwoord, tijdelijk=True)
+    return wachtwoord
+
+
+def moet_wachtwoord_wijzigen(pad: str | Path, naam: str) -> bool:
+    """Moet dit account eerst een eigen wachtwoord kiezen?"""
     con = open_database(pad)
     try:
-        db.verwijder_gebruiker(con, naam)
+        return db.moet_wijzigen(con, naam)
+    finally:
+        con.close()
+
+
+def kies_eigen_wachtwoord(pad: str | Path, naam: str, wachtwoord: str) -> None:
+    """Vervang een tijdelijk wachtwoord door een eigen, echt ander wachtwoord."""
+    con = open_database(pad)
+    try:
+        opgeslagen = db.lees_wachtwoord_hash(con, naam)
+    finally:
+        con.close()
+    hergebruikt = opgeslagen is not None and auth.controleer_wachtwoord(wachtwoord, opgeslagen)
+    if hergebruikt or wachtwoord == auth.OUD_STANDAARDWACHTWOORD:
+        raise OpslaanFout("Kies een ander wachtwoord dan het wachtwoord dat je kreeg.")
+    _controleer_wachtwoord(wachtwoord)
+    _sla_wachtwoord_op(pad, naam, wachtwoord)  # net ingelogd: geen tweede bevestiging
+
+
+def _vereis_roostermaker(pad: str | Path, door: str) -> None:
+    """Weiger als door geen account is dat accounts mag beheren."""
+    uitvoerder = zoek_gebruiker(pad, door)
+    if uitvoerder is None or not auth.mag(uitvoerder.rol, "accounts"):
+        raise OpslaanFout("Alleen een roostermaker mag dit.")
+
+
+def _bevestig_wachtwoord(pad: str | Path, naam: str, wachtwoord: str) -> None:
+    """Controleer het eigen wachtwoord opnieuw; telt mee voor de blokkering."""
+    if log_in(pad, naam, wachtwoord) is None:
+        raise OpslaanFout("Je eigen wachtwoord klopt niet; er is niets gewijzigd.")
+
+
+def verwijder_gebruiker(pad: str | Path, naam: str, door: str, wachtwoord: str = "") -> None:
+    """Verwijder een account en log wie dat deed.
+
+    Alleen een roostermaker mag dit. Voor het account van een roostermaker moet die
+    ook het eigen wachtwoord opgeven.
+    """
+    _vereis_roostermaker(pad, door)
+    doel = zoek_gebruiker(pad, naam)
+    if doel is None:
+        raise OpslaanFout(f"Het account '{naam}' bestaat niet.")
+    if doel.rol == "roostermaker":
+        _bevestig_wachtwoord(pad, door, wachtwoord)
+    con = open_database(pad)
+    try:
+        db.verwijder_gebruiker(con, naam, door)
+    finally:
+        con.close()
+
+
+def logboek(pad: str | Path) -> list[dict]:
+    """Wie wanneer een account verwijderde of een roostermaker maakte of aanpaste, nieuwste eerst."""
+    con = open_database(pad)
+    try:
+        return db.lees_logboek(con)
     finally:
         con.close()
 

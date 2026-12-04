@@ -4,7 +4,17 @@ import streamlit as st
 
 from src import service
 from src.auth import mag
-from src.ui import PAGINAS, huidige_gebruiker, inlogscherm, lege_start, link_naar, zijbalk
+from src.ui import (
+    PAGINAS,
+    huidige_gebruiker,
+    inlogscherm,
+    lege_start,
+    link_naar,
+    moet_wachtwoord_wijzigen,
+    schrijf_sessiecookie,
+    wachtwoordscherm,
+    zijbalk,
+)
 
 
 def _stap_gegevens(pad: str, demodata: bool) -> None:
@@ -36,9 +46,8 @@ def _uitleg_leraar() -> None:
         "- Je kunt het rooster alleen bekijken. Klopt er iets niet, laat het dan weten aan de roostermaker."
     )
     st.markdown(
-        "**Wachtwoord wijzigen:** vraag de roostermaker om een nieuw wachtwoord in te stellen "
-        "op de pagina Gebruikers. Gebruik je nog het wachtwoord dat je bij de start kreeg, "
-        "laat het dan zo snel mogelijk veranderen."
+        "**Wachtwoord wijzigen:** vraag de roostermaker om een nieuw wachtwoord. "
+        "Bij de volgende keer inloggen kies je dan zelf een wachtwoord."
     )
     link_naar("eigen_rooster", "Mijn rooster bekijken")
 
@@ -66,10 +75,13 @@ def startpagina() -> None:
 
 st.set_page_config(page_title="Schoolrooster-solver", layout="wide")
 gebruiker = huidige_gebruiker()
+schrijf_sessiecookie()
 if gebruiker is None:
     # ook nu st.navigation; de map heet paginas/ en niet pages/, anders toont Streamlit
     # bij het laden eerst even een eigen menu met alle pagina's
     st.navigation([st.Page(inlogscherm, title="Inloggen")]).run()
+elif moet_wachtwoord_wijzigen(gebruiker):
+    st.navigation([st.Page(wachtwoordscherm, title="Nieuw wachtwoord")]).run()
 else:
     paginas = [st.Page(startpagina, title="Start", default=True)]
     paginas += [

@@ -74,13 +74,28 @@ def onmogelijk_probleem() -> ProbleemData:
     return ProbleemData(tijdslots, lokalen, leraren, lessen, maak_lesuren(lessen))
 
 
+def maak_roostermaker(pad: str, naam: str, wachtwoord: str) -> None:
+    """Zet een roostermaker klaar voor een test, zonder de bevestiging die de app vraagt."""
+    from src import auth, db, service
+    from src.models import Gebruiker
+
+    con = service.open_database(pad)
+    try:
+        db.voeg_gebruiker_toe(con, Gebruiker(naam, "roostermaker"), auth.hash_wachtwoord(wachtwoord))
+    finally:
+        con.close()
+
+
 def log_in_op_pagina(at, pad: str, rol: str = "roostermaker", leraar_id: str | None = None):
     """Geef een AppTest een ingelogde gebruiker met deze rol in de database op pad."""
     from src import service
 
     naam = f"test_{rol}"
     if service.zoek_gebruiker(pad, naam) is None:
-        service.maak_gebruiker(pad, naam, "wachtwoord123", rol, leraar_id)
+        if rol == "roostermaker":
+            maak_roostermaker(pad, naam, "wachtwoord123")
+        else:
+            service.maak_gebruiker(pad, naam, "wachtwoord123", rol, leraar_id)
     at.session_state["pad"] = pad
     at.session_state["gebruiker"] = naam
     return at

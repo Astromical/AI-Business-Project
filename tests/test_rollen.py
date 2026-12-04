@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from conftest import log_in_op_pagina
+from conftest import log_in_op_pagina, maak_roostermaker
 from streamlit.testing.v1 import AppTest
 
 from src import auth, service
@@ -111,21 +111,21 @@ def test_ongeldige_invoer_wordt_geweigerd(pad):
         service.maak_gebruiker(pad, "  ", WACHTWOORD, "leraar")
     service.maak_gebruiker(pad, "an", WACHTWOORD, "leraar")
     with pytest.raises(OpslaanFout, match="bestaat al"):
-        service.maak_gebruiker(pad, "AN", WACHTWOORD, "roostermaker")
+        service.maak_gebruiker(pad, "AN", WACHTWOORD, "leraar")
     assert service.gebruikers(pad) == [Gebruiker("an", "leraar")]
 
 
 def test_laatste_roostermaker_blijft_bestaan(pad):
     service.maak_eerste_roostermaker(pad, "baas", WACHTWOORD)
     with pytest.raises(OpslaanFout, match="minstens één roostermaker"):
-        service.verwijder_gebruiker(pad, "baas")
+        service.verwijder_gebruiker(pad, "baas", "baas", WACHTWOORD)
     with pytest.raises(OpslaanFout, match="minstens één roostermaker"):
-        service.wijzig_gebruiker(pad, Gebruiker("baas", "leraar"))
-    service.maak_gebruiker(pad, "tweede", WACHTWOORD, "roostermaker")
-    service.wijzig_gebruiker(pad, Gebruiker("baas", "leraar"))
+        service.wijzig_gebruiker(pad, Gebruiker("baas", "leraar"), "baas")
+    maak_roostermaker(pad, "tweede", WACHTWOORD)
+    service.wijzig_gebruiker(pad, Gebruiker("baas", "leraar"), "baas")
     assert service.zoek_gebruiker(pad, "baas").rol == "leraar"
     with pytest.raises(OpslaanFout, match="minstens één roostermaker"):
-        service.verwijder_gebruiker(pad, "tweede")
+        service.verwijder_gebruiker(pad, "tweede", "tweede", WACHTWOORD)
 
 
 def test_oude_beheerder_wordt_roostermaker(tmp_path):
@@ -239,8 +239,8 @@ def test_verwijderd_account_verliest_meteen_de_toegang(pad):
     service.vul_voorbeeld(pad, "voorbeeld")
     at = log_in_op_pagina(_pagina("2_Rooster.py"), pad, "roostermaker").run()
     assert not at.warning
-    service.maak_gebruiker(pad, "tweede", WACHTWOORD, "roostermaker")  # de laatste blijft altijd
-    service.verwijder_gebruiker(pad, "test_roostermaker")
+    maak_roostermaker(pad, "tweede", WACHTWOORD)  # de laatste blijft altijd
+    service.verwijder_gebruiker(pad, "test_roostermaker", "tweede", WACHTWOORD)
     at.run()
     assert any("Log eerst in" in w.value for w in at.warning)
 
@@ -248,8 +248,8 @@ def test_verwijderd_account_verliest_meteen_de_toegang(pad):
 def test_gewijzigde_rol_geldt_meteen(pad):
     service.vul_voorbeeld(pad, "voorbeeld")
     at = log_in_op_pagina(_pagina("2_Rooster.py"), pad, "roostermaker").run()
-    service.maak_gebruiker(pad, "tweede", WACHTWOORD, "roostermaker")  # de laatste blijft altijd
-    service.wijzig_gebruiker(pad, Gebruiker("test_roostermaker", "leraar"))
+    maak_roostermaker(pad, "tweede", WACHTWOORD)  # de laatste blijft altijd
+    service.wijzig_gebruiker(pad, Gebruiker("test_roostermaker", "leraar"), "tweede", WACHTWOORD)
     at.run()
     assert any("geen toegang" in e.value for e in at.error)
 
@@ -315,14 +315,14 @@ def test_kort_wachtwoord_bij_eerste_roostermaker_geeft_melding(pad):
 
 
 def test_fout_wachtwoord_laat_niet_binnen(pad):
-    service.maak_gebruiker(pad, "an", WACHTWOORD, "roostermaker")
+    maak_roostermaker(pad, "an", WACHTWOORD)
     at = _vul_formulier_in(_app(pad).run(), "an", "fout wachtwoord", "Inloggen")
     assert any("klopt niet" in e.value for e in at.error)
     assert "gebruiker" not in at.session_state
 
 
 def test_uitloggen_wist_de_sessie(pad):
-    service.maak_gebruiker(pad, "an", WACHTWOORD, "roostermaker")
+    maak_roostermaker(pad, "an", WACHTWOORD)
     at = _vul_formulier_in(_app(pad).run(), "an", WACHTWOORD, "Inloggen")
     at.session_state["berekening"] = "rooster van an"
     at = next(b for b in at.button if b.label == "Uitloggen").click().run()
@@ -353,7 +353,7 @@ def test_leraar_kan_niet_naar_een_verboden_pagina_springen(pad, pagina):
 
 
 def test_uitgelogde_bezoeker_krijgt_alleen_het_inlogscherm(pad):
-    service.maak_gebruiker(pad, "an", WACHTWOORD, "roostermaker")
+    maak_roostermaker(pad, "an", WACHTWOORD)
     at = _app(pad).run()
     assert at.title[0].value == "Inloggen"
     with pytest.raises(ValueError, match="Could not find a navigation page"):
@@ -376,37 +376,55 @@ def test_sessiecode_klopt_alleen_ongewijzigd_en_op_tijd():
     assert auth.lees_sessiecode("a.b.é", sleutel, nu=1000) is None
 
 
-def test_vernieuwen_houdt_de_gebruiker_ingelogd(pad):
-    service.maak_gebruiker(pad, "an", WACHTWOORD, "roostermaker")
+def _met_cookie(monkeypatch, pad, code):
+    """Een nieuwe sessie (zoals na vernieuwen) van een browser met deze sessiecookie."""
+    monkeypatch.setattr("src.ui._cookie_uit_browser", lambda: code)
+    return _app(pad).run()
+
+
+def _cookiescripts(at):
+    """De scripts die de sessiecookie zetten of wissen."""
+    return [e.proto.body for e in at.get("html") if "rooster_sessie" in e.proto.body]
+
+
+def test_vernieuwen_houdt_de_gebruiker_ingelogd(pad, monkeypatch):
+    maak_roostermaker(pad, "an", WACHTWOORD)
     at = _vul_formulier_in(_app(pad).run(), "an", WACHTWOORD, "Inloggen")
-    code = at.query_params["sessie"]
-    assert code
-    vernieuwd = _app(pad)  # nieuwe sessie, zelfde adres
-    vernieuwd.query_params["sessie"] = code
-    vernieuwd.run()
+    code = at.session_state["sessie"]
+    assert "sessie" not in at.query_params  # niet in geschiedenis of gedeelde links
+    assert any(f"rooster_sessie={code}; Max-Age=" in s for s in _cookiescripts(at))
+    vernieuwd = _met_cookie(monkeypatch, pad, code)
     assert not vernieuwd.exception
     assert vernieuwd.title[0].value == "Schoolrooster-solver"
-    vervalst = _app(pad)
-    vervalst.query_params["sessie"] = code[:-2] + "xx"
-    assert vervalst.run().title[0].value == "Inloggen"
+    assert _met_cookie(monkeypatch, pad, code[:-2] + "xx").title[0].value == "Inloggen"
 
 
-def test_uitloggen_haalt_de_sessiecode_weg(pad):
-    service.maak_gebruiker(pad, "an", WACHTWOORD, "roostermaker")
-    at = _vul_formulier_in(_app(pad).run(), "an", WACHTWOORD, "Inloggen")
-    at = next(b for b in at.button if b.label == "Uitloggen").click().run()
-    assert "sessie" not in at.query_params
-    assert at.title[0].value == "Inloggen"
-
-
-def test_verwijderd_account_kan_niet_terug_met_een_oude_code(pad):
-    service.maak_gebruiker(pad, "an", WACHTWOORD, "roostermaker")
-    service.maak_gebruiker(pad, "tweede", WACHTWOORD, "roostermaker")
-    code = service.maak_sessiecode(pad, "an")
-    service.verwijder_gebruiker(pad, "an")
+def test_sessiecode_in_de_adresbalk_logt_niet_meer_in(pad):
+    maak_roostermaker(pad, "an", WACHTWOORD)
     at = _app(pad)
-    at.query_params["sessie"] = code
+    at.query_params["sessie"] = service.maak_sessiecode(pad, "an")
     assert at.run().title[0].value == "Inloggen"
+
+
+def test_uitloggen_maakt_de_oude_code_ongeldig(pad, monkeypatch):
+    maak_roostermaker(pad, "an", WACHTWOORD)
+    at = _vul_formulier_in(_app(pad).run(), "an", WACHTWOORD, "Inloggen")
+    code = at.session_state["sessie"]
+    at = next(b for b in at.button if b.label == "Uitloggen").click().run()
+    assert at.title[0].value == "Inloggen"
+    assert any("Max-Age=0" in s and code in s for s in _cookiescripts(at))  # cookie weg
+    assert service.naam_uit_sessiecode(pad, code) is None
+    assert _met_cookie(monkeypatch, pad, code).title[0].value == "Inloggen"
+
+
+def test_verwijderd_account_kan_niet_terug_met_een_oude_code(pad, monkeypatch):
+    maak_roostermaker(pad, "an", WACHTWOORD)
+    maak_roostermaker(pad, "tweede", WACHTWOORD)
+    code = service.maak_sessiecode(pad, "an")
+    service.verwijder_gebruiker(pad, "an", "tweede", WACHTWOORD)
+    assert _met_cookie(monkeypatch, pad, code).title[0].value == "Inloggen"
+    maak_roostermaker(pad, "an", WACHTWOORD)  # zelfde naam, nieuw account
+    assert service.naam_uit_sessiecode(pad, code) is None
 
 
 def test_verschillende_wachtwoorden_maken_geen_account(pad):
@@ -416,7 +434,7 @@ def test_verschillende_wachtwoorden_maken_geen_account(pad):
 
 
 def test_inlogscherm_verschilt_van_aanmaken(pad):
-    service.maak_gebruiker(pad, "an", WACHTWOORD, "roostermaker")
+    maak_roostermaker(pad, "an", WACHTWOORD)
     at = _app(pad).run()
     assert at.title[0].value == "Inloggen"
     assert len(at.text_input) == 2
@@ -430,34 +448,46 @@ def test_accounts_voor_alle_leraren(pad):
     service.vul_voorbeeld(pad, "voorbeeld")
     leraren = {l.id for l in service.laad(pad)[0].leraren}
     service.maak_gebruiker(pad, "pee", WACHTWOORD, "leraar", "PEE")  # heeft al een account
-    service.maak_gebruiker(pad, "mae", WACHTWOORD, "roostermaker")  # naam bezet, geen koppeling
+    maak_roostermaker(pad, "mae", WACHTWOORD)  # naam bezet, geen koppeling
     assert service.leraren_zonder_account(pad) == len(leraren) - 1
-    namen = service.maak_leraaraccounts(pad)
+    nieuw = service.maak_leraaraccounts(pad)
+    namen = [naam for naam, _ in nieuw]
     assert len(namen) == len(leraren) - 1 and "mae-2" in namen  # bezette naam krijgt een volgnummer
-    for naam in namen:
-        gebruiker = service.log_in(pad, naam, auth.LERAAR_WACHTWOORD)
+    assert len({wachtwoord for _, wachtwoord in nieuw}) == len(nieuw)  # ieder een eigen wachtwoord
+    for naam, wachtwoord in nieuw:
+        gebruiker = service.log_in(pad, naam, wachtwoord)
         assert gebruiker.rol == "leraar" and gebruiker.leraar_id in leraren
+        assert service.moet_wachtwoord_wijzigen(pad, naam)
     assert service.log_in(pad, "pee", WACHTWOORD) is not None  # bestaand account ongemoeid
+    assert not service.moet_wachtwoord_wijzigen(pad, "pee")
     assert service.maak_leraaraccounts(pad) == []  # tweede keer: niets nieuws
 
 
-def test_knop_maakt_accounts_met_het_gedeelde_wachtwoord(pad):
+def _getoonde_wachtwoorden(at):
+    """De lijst met tijdelijke wachtwoorden op de pagina Gebruikers, als dict."""
+    tabel = next(d.value for d in at.dataframe if "Tijdelijk wachtwoord" in d.value)
+    return dict(zip(tabel["Gebruikersnaam"], tabel["Tijdelijk wachtwoord"]))
+
+
+def test_knop_maakt_accounts_en_toont_de_wachtwoorden(pad):
     service.vul_voorbeeld(pad, "voorbeeld")
     at = log_in_op_pagina(_pagina("4_Gebruikers.py"), pad, "roostermaker").run()
-    assert any(auth.LERAAR_WACHTWOORD in m.value for m in at.markdown)
     at = next(b for b in at.button if b.label == "Accounts maken voor alle leraren").click().run()
     assert not at.exception
-    assert any(auth.LERAAR_WACHTWOORD in s.value for s in at.success)
-    assert service.log_in(pad, "pee", auth.LERAAR_WACHTWOORD) is not None
+    wachtwoorden = _getoonde_wachtwoorden(at)
+    assert service.log_in(pad, "pee", wachtwoorden["pee"]) is not None
     assert any("Elke leraar heeft een account" in c.value for c in at.caption)
+    at = next(b for b in at.button if b.label == "Klaar, lijst verbergen").click().run()
+    assert not any("Tijdelijk wachtwoord" in d.value for d in at.dataframe)
 
 
-def test_wachtwoord_van_een_leraar_terugzetten(pad):
+def test_nieuw_tijdelijk_wachtwoord_voor_een_leraar(pad):
     service.vul_voorbeeld(pad, "voorbeeld")
     service.maak_gebruiker(pad, "casw", WACHTWOORD, "leraar", "PEE")
     at = log_in_op_pagina(_pagina("4_Gebruikers.py"), pad, "roostermaker").run()
     at.selectbox(key="account_keuze").set_value(next(g for g in service.gebruikers(pad) if g.naam == "casw")).run()
-    at = next(b for b in at.button if b.label == f"Terugzetten naar {auth.LERAAR_WACHTWOORD}").click().run()
+    at = next(b for b in at.button if b.label == "Nieuw tijdelijk wachtwoord").click().run()
     assert not at.exception
-    assert service.log_in(pad, "casw", auth.LERAAR_WACHTWOORD) is not None
+    assert service.log_in(pad, "casw", _getoonde_wachtwoorden(at)["casw"]) is not None
     assert service.log_in(pad, "casw", WACHTWOORD) is None
+    assert service.moet_wachtwoord_wijzigen(pad, "casw")

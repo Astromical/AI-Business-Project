@@ -103,7 +103,8 @@ Ook Excel-, JSON- en WebUntis-bestanden worden ingelezen.
 
 1. Laad opnieuw de **Gewone school**, bereken het rooster en klik **Opslaan in database**. Klik onderaan bij **Publiceren** op **Publiceren voor leraren**.
 2. Ga naar **Gebruikers** en klik **Accounts maken voor alle leraren**. Elke leraar krijgt een account met zijn leraarcode als gebruikersnaam.
-3. Klik rechtsboven **Uitloggen** en log in met een leraarcode en wachtwoord `docent123`.
+   De app toont per leraar een tijdelijk wachtwoord. Download de lijst of noteer er een: na **Klaar** of uitloggen is ze weg.
+3. Klik rechtsboven **Uitloggen**, log in met een leraarcode en het bijbehorende tijdelijke wachtwoord en kies een eigen wachtwoord.
 4. Als leraar zie je op de startpagina wat je kunt doen en op **Mijn rooster** je eigen gepubliceerde weekrooster, zonder iets te kunnen wijzigen.
 5. Sla als roostermaker een nieuw rooster op zonder te publiceren: de leraar blijft het vorige gepubliceerde rooster zien.
 
