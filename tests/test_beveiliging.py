@@ -9,7 +9,7 @@ from conftest import log_in_op_pagina, maak_roostermaker
 from streamlit.testing.v1 import AppTest
 
 from src import auth, service
-from src.db import OpslaanFout, bewaar_rooster, verbind
+from src.db import OpslaanFout, bewaar_rooster, publiceer, verbind
 from src.models import Gebruiker, Lesuur, Toewijzing
 from src.views import rooster_html
 
@@ -436,7 +436,7 @@ def test_wachtwoord_van_onbestaand_account_geeft_een_fout(pad):
 
 
 def _bewaar_lessen(pad, lessen):
-    """Bewaar van elke les één lesuur, elk in een eigen tijdslot."""
+    """Bewaar en publiceer van elke les één lesuur, elk in een eigen tijdslot."""
     data, _ = service.laad(pad)
     rooster = tuple(
         Toewijzing(Lesuur(les.id, 1, les.vak, les.klas, les.leraar_id, les.lokaaltype), slot.id, lokaal.id)
@@ -444,6 +444,7 @@ def _bewaar_lessen(pad, lessen):
     )
     con = verbind(pad)
     bewaar_rooster(con, rooster)
+    publiceer(con)  # leraren zien alleen een gepubliceerd rooster
     con.close()
     return rooster
 

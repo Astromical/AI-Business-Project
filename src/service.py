@@ -7,14 +7,16 @@ import os
 import secrets
 import sqlite3
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from src import auth, beheer, db
 from src.checker import controleer, tel_per_regel, tel_straf, tel_tussenuren
 from src.db import (
     OpslaanFout,
+    RoosterStatus,
     bewaar_rooster,
+    laad_gepubliceerd_rooster,
     laad_rooster,
     leeg_database,
     maak_schema,
@@ -205,12 +207,31 @@ def bewaard_rooster(
     De status is 'geldig' zonder schendingen en 'ongeldig' als het rooster niet meer
     bij de gegevens past. De strafscore volgt de gewichten uit de instellingen.
     """
-    instellingen = instellingen or Instellingen()
     con = open_database(pad)
     try:
         toewijzingen = laad_rooster(con)
     finally:
         con.close()
+    return _gecontroleerd(data, toewijzingen, instellingen)
+
+
+def gepubliceerd_rooster(
+    pad: str | Path, data: ProbleemData, instellingen: Instellingen | None = None
+) -> Berekening | None:
+    """Het gepubliceerde rooster (wat leraren zien), gecontroleerd; None als er geen is."""
+    con = open_database(pad)
+    try:
+        toewijzingen = laad_gepubliceerd_rooster(con)
+    finally:
+        con.close()
+    return _gecontroleerd(data, toewijzingen, instellingen)
+
+
+def _gecontroleerd(
+    data: ProbleemData, toewijzingen: tuple[Toewijzing, ...], instellingen: Instellingen | None
+) -> Berekening | None:
+    """Een rooster uit de database met controle, strafscore en tellingen."""
+    instellingen = instellingen or Instellingen()
     if not toewijzingen:
         return None
     schendingen = tuple(controleer(data, toewijzingen))
@@ -581,3 +602,45 @@ def logboek(pad: str | Path) -> list[dict]:
         return db.lees_logboek(con)
     finally:
         con.close()
+
+
+def roosterstatus(pad: str | Path) -> RoosterStatus | None:
+    """De status van het bewaarde rooster: concept, gepubliceerd of None."""
+    con = open_database(pad)
+    try:
+        return db.lees_roosterstatus(con)
+    finally:
+        con.close()
+
+
+def publiceer(pad: str | Path) -> None:
+    """Publiceer het concept: vanaf nu zien de leraren dit rooster."""
+    con = open_database(pad)
+    try:
+        db.publiceer(con)
+    finally:
+        con.close()
+
+
+def zware_vakken(pad: str | Path) -> tuple[str, ...] | None:
+    """De zware vakken zoals ingesteld in de app, of None (dan geldt config.toml)."""
+    con = open_database(pad)
+    try:
+        return db.lees_zware_vakken(con)
+    finally:
+        con.close()
+
+
+def bewaar_zware_vakken(pad: str | Path, vakken: list[str]) -> None:
+    """Bewaar de zware vakken; de volgende berekening gebruikt ze."""
+    con = open_database(pad)
+    try:
+        db.bewaar_zware_vakken(con, vakken)
+    finally:
+        con.close()
+
+
+def met_zware_vakken(pad: str | Path, instellingen: Instellingen) -> Instellingen:
+    """De instellingen met de zware vakken uit de app, als die ingesteld zijn."""
+    vakken = zware_vakken(pad)
+    return instellingen if vakken is None else replace(instellingen, zware_vakken=vakken)

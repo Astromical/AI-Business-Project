@@ -8,7 +8,7 @@ from conftest import log_in_op_pagina, maak_roostermaker
 from streamlit.testing.v1 import AppTest
 
 from src import auth, service
-from src.db import OpslaanFout, bewaar_rooster, lees_gebruiker, verbind
+from src.db import OpslaanFout, bewaar_rooster, lees_gebruiker, publiceer, verbind
 from src.models import Gebruiker, Lesuur, Toewijzing
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -266,6 +266,7 @@ def _vul_rooster_met_twee_leraren(pad):
     )
     con = verbind(pad)
     bewaar_rooster(con, rooster)
+    publiceer(con)  # leraren zien alleen een gepubliceerd rooster
     con.close()
     return eerste, tweede
 
@@ -285,7 +286,7 @@ def test_leraar_ziet_alleen_het_eigen_rooster(pad):
 def test_mijn_rooster_zonder_koppeling_of_rooster(pad):
     service.vul_voorbeeld(pad, "voorbeeld")
     at = log_in_op_pagina(_pagina("3_Mijn_rooster.py"), pad, "leraar").run()
-    assert any("geen docent gekoppeld" in i.value for i in at.info)
+    assert any("geen leraar gekoppeld" in i.value for i in at.info)
     leraar_id = service.laad(pad)[0].leraren[0].id
     service.wijzig_gebruiker(pad, Gebruiker("test_leraar", "leraar", leraar_id))
     at.run()

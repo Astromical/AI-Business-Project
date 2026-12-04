@@ -15,6 +15,8 @@ pad = zijbalk()
 st.title("Gebruikers")
 if "gebruikers_melding" in st.session_state:
     st.success(st.session_state.pop("gebruikers_melding"))
+if "gebruikers_toast" in st.session_state:
+    st.toast(st.session_state.pop("gebruikers_toast"), icon=":material/check:")
 
 leraren = {leraar.id: leraar.naam for leraar in service.laad(pad)[0].leraren}
 leraar_keuzes = [None, *leraren]
@@ -25,14 +27,14 @@ def toon_leraar(leraar_id: str | None) -> str:
     return "Geen leraar" if leraar_id is None else leraren.get(leraar_id, leraar_id)
 
 
-def voer_uit(actie, melding: str, *argumenten) -> None:
-    """Voer een wijziging uit en toon de uitkomst."""
+def voer_uit(actie, melding: str, *argumenten, toast: bool = False) -> None:
+    """Voer een wijziging uit en toon de uitkomst (als toast of als melding op de pagina)."""
     try:
         actie(pad, *argumenten)
     except OpslaanFout as fout:
         st.error(f"Niet gelukt: {fout}")
     else:
-        st.session_state["gebruikers_melding"] = melding
+        st.session_state["gebruikers_toast" if toast else "gebruikers_melding"] = melding
         st.rerun()
 
 
@@ -177,7 +179,7 @@ with st.container(border=True):
     if st.button("Wijzigingen opslaan"):
         voer_uit(
             service.wijzig_gebruiker, "Account gewijzigd.",
-            Gebruiker(keuze.naam, rol, leraar_id), ik.naam, rolbevestiging,
+            Gebruiker(keuze.naam, rol, leraar_id), ik.naam, rolbevestiging, toast=True,
         )
 
 with st.container(border=True):

@@ -49,6 +49,28 @@ CREATE TABLE IF NOT EXISTS gebruiker (
     leraar_id        TEXT  UNIQUE REFERENCES leraar(id) ON DELETE SET NULL
 );
 
+-- Het gepubliceerde rooster: wat leraren zien. ingepland is de versie waaraan de
+-- roostermaker werkt; publiceren kopieert ingepland hierheen.
+CREATE TABLE IF NOT EXISTS gepubliceerd (
+    les_id       TEXT    NOT NULL REFERENCES les(id) ON DELETE CASCADE,
+    volgnummer   INTEGER NOT NULL,
+    tijdslot_id  INTEGER NOT NULL REFERENCES tijdslot(id),
+    lokaal_id    TEXT    NOT NULL REFERENCES lokaal(id),
+    PRIMARY KEY (les_id, volgnummer)
+);
+
+-- Status van het rooster in ingepland: één rij, of geen als er niets opgeslagen is.
+CREATE TABLE IF NOT EXISTS rooster_status (
+    id      INTEGER PRIMARY KEY CHECK (id = 1),
+    status  TEXT    NOT NULL CHECK (status IN ('concept','gepubliceerd'))
+);
+
+-- Instellingen die de roostermaker in de app wijzigt (bijvoorbeeld de zware vakken).
+CREATE TABLE IF NOT EXISTS instelling (
+    sleutel  TEXT  PRIMARY KEY,
+    waarde   TEXT  NOT NULL
+);
+
 -- Beveiliging. Aparte tabellen, zodat bestaande databases ze vanzelf krijgen.
 -- Zonder rij in sessie is geen enkele oude sessiecode van dat account nog geldig.
 CREATE TABLE IF NOT EXISTS sessie (

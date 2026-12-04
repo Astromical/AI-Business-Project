@@ -34,12 +34,12 @@ PAGINAS: dict[Recht, tuple[str, str]] = {
 }
 
 # Hoe een rol in de app heet; intern blijft de rol "leraar".
-ROL_NAMEN: dict[str, str] = {"roostermaker": "Roostermaker", "leraar": "Docent"}
+ROL_NAMEN: dict[str, str] = {"roostermaker": "Roostermaker", "leraar": "Leraar"}
 
 # Naam van elke gebouwde zachte regel, voor de schuifregelaars en de tellingen.
 ZACHTE_REGEL_NAMEN: dict[str, str] = {
     "Z1": "Tussenuren klassen",
-    "Z2": "Tussenuren docenten",
+    "Z2": "Tussenuren leraren",
     "Z3": "Dubbele vakuren",
     "Z4": "Zware vakken laatste uur",
 }
@@ -350,7 +350,7 @@ def _geavanceerd(pad: str, met_regels: bool, database: bool) -> tuple[str, Inste
     instellingen = None
     with st.expander("Geavanceerd", icon=":material/settings:"):
         if met_regels:
-            instellingen = _regelinstellingen()
+            instellingen = _regelinstellingen(pad)
         if met_regels and database:
             st.divider()
         if database:
@@ -379,9 +379,9 @@ def _database(pad: str) -> str:
     return pad
 
 
-def _regelinstellingen() -> Instellingen:
+def _regelinstellingen(pad: str) -> Instellingen:
     """Schuifregelaars voor de verbetertijd en de gewichten van de zachte regels."""
-    standaard = laad_instellingen()
+    standaard = service.met_zware_vakken(pad, laad_instellingen())
     st.markdown("**Regels en rekentijd**")
     tijdslimiet = st.slider(
         "Tijd om te verbeteren (seconden)", 1, 120, int(standaard.tijdslimiet_s),
@@ -395,8 +395,9 @@ def _regelinstellingen() -> Instellingen:
         )
     zwaar = ", ".join(standaard.zware_vakken) or "geen"
     st.caption(
-        f"Zware vakken (Z4): {zwaar}. Zoeken naar een eerste geldig rooster duurt hoogstens "
-        f"{standaard.max_tijd_zoeken_s:.0f} seconden. Beide instelbaar in config.toml."
+        f"Zware vakken (Z4): {zwaar}, instelbaar op de pagina Gegevens. Zoeken naar een eerste "
+        f"geldig rooster duurt hoogstens {standaard.max_tijd_zoeken_s:.0f} seconden, instelbaar "
+        "in config.toml."
     )
     return replace(standaard, tijdslimiet_s=float(tijdslimiet), gewichten=gewichten)
 
@@ -435,7 +436,7 @@ def zijbalk() -> str:
 def zijbalk_met_regels() -> tuple[str, Instellingen]:
     """Zoals zijbalk, met de regels en de rekentijd in het blok Geavanceerd."""
     pad, instellingen = _zijbalk(met_regels=True)
-    return pad, instellingen or laad_instellingen()
+    return pad, instellingen or service.met_zware_vakken(pad, laad_instellingen())
 
 
 REKENEN = "rekenen"  # sleutel in session_state voor een lopende berekening
